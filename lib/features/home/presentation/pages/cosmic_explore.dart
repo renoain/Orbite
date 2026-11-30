@@ -12,7 +12,11 @@ const _muted = Color(0xB3FFFFFF);
 const _subtle = Color(0x8AFFFFFF);
 
 class CosmicExplore extends StatefulWidget {
-  const CosmicExplore({super.key});
+  const CosmicExplore({
+    this.loadPlanets,
+  });
+
+  final Future<List<PlanetSummary>> Function()? loadPlanets;
 
   @override
   State<CosmicExplore> createState() => _CosmicExploreState();
@@ -30,26 +34,33 @@ class _CosmicExploreState extends State<CosmicExplore> {
     _load();
   }
 
-  Future<void> _load() async {
+Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final jsonString = await rootBundle.loadString(
-        'assets/mock/planets.json',
-      );
-      final list = json.decode(jsonString) as List<dynamic>;
-      final planets = list
-          .cast<Map<String, dynamic>>()
-          .where((planet) => planet['id'] != 'sun')
-          .toList();
+      final planets = (loadPlanets ?? () => AppDependencies.getPlanets())();
       if (!mounted) return;
       setState(() {
-        _planets = planets;
+        _planets = [
+          for (final planet in planets)
+            {
+              'id': planet.id,
+              'name': planet.displayName,
+              'texture': planet.textureUrl.isNotEmpty ? planet.textureUrl : planet.imageUrl,
+              'distance': planet.distance,
+              'diameter': planet.diameterKm,
+              'dayLength': planet.dayLengthHours,
+              'orbitalPeriod': planet.orbitalPeriodDays,
+              'moons': planet.moons,
+              'gravity': planet.gravity,
+            }
+        ];
+        _a = planets.isNotEmpty ? planets.first.displayName : null;
+        _b = planets.length > 1 ? planets[1].displayName : null;
         _loading = false;
       });
-      await _loadProgress();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -57,6 +68,7 @@ class _CosmicExploreState extends State<CosmicExplore> {
         _error = 'Data planet tidak bisa dimuat. Coba lagi.';
       });
     }
+  }
   }
 
   Future<void> _loadProgress() async {

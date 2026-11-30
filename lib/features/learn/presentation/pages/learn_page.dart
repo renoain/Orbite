@@ -1,10 +1,15 @@
 import 'dart:convert';
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:orbite/app/di.dart';
 import 'package:orbite/core/widgets/nasa_image.dart';
+import 'package:orbite/features/learn/presentation/pages/learn_page.dart';
+import 'package:orbite/features/solar_system/domain/entities/planet_summary.dart';
 
 class LearnPlanet {
   const LearnPlanet({
@@ -19,12 +24,16 @@ class LearnPlanet {
 }
 
 class LearnPage extends StatefulWidget {
-  const LearnPage({super.key, this.isActive = true});
+  const LearnPage({
+    this.isActive = true,
+    this.loadPlanets,
+  });
 
   final bool isActive;
+  final Future<List<PlanetSummary>> Function()? loadPlanets;
 
   @override
-  State<LearnPage> createState() => _LearnPageState();
+State<LearnPage> createState() => _LearnPageState();
 }
 
 class _LearnPageState extends State<LearnPage> {
@@ -53,22 +62,20 @@ class _LearnPageState extends State<LearnPage> {
       _error = null;
     });
     try {
-      final jsonString = await rootBundle.loadString(
-        'assets/mock/planets.json',
-      );
-      final list = json.decode(jsonString) as List<dynamic>;
+      final summaries = (widget.loadPlanets ?? () => AppDependencies.getPlanets())();
       final planets = <LearnPlanet>[
-        for (final item in list.cast<Map<String, dynamic>>())
-          if (item['id'] != 'sun')
+        for (final summary in summaries)
+          if (summary.name != 'Matahari')
             LearnPlanet(
-              name: item['name'] as String? ?? '',
-              description: item['description'] as String? ?? '',
-              texture: item['texture'] as String? ?? '',
+              name: summary.name,
+              description: summary.description,
+              texture: summary.textureUrl.isNotEmpty
+                  ? summary.textureUrl
+                  : summary.imageUrl,
             ),
       ];
       final prefs = await SharedPreferences.getInstance();
-      final visited =
-          prefs.getStringList('visited_planets') ?? const <String>[];
+      final visited = prefs.getStringList('visited_planets') ?? const <String>[];
       if (!mounted) return;
       setState(() {
         _planets = planets;
@@ -116,6 +123,7 @@ class _LearnPageState extends State<LearnPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Material(
       type: MaterialType.transparency,
       child: _buildContent(context),
@@ -198,7 +206,7 @@ class _Section extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
@@ -249,7 +257,10 @@ class _FeaturedPlanetCard extends StatelessWidget {
                     height: 120,
                     child: planet.texture.isEmpty
                         ? const ColoredBox(color: Color(0xFF262626))
-                        : NasaImage(url: planet.texture, fit: BoxFit.cover),
+                        : NasaImage(
+                            url: planet.texture,
+                            fit: BoxFit.cover,
+                          ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -269,7 +280,7 @@ class _FeaturedPlanetCard extends StatelessWidget {
                     height: 1.4,
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -292,7 +303,7 @@ class _QuickMenu extends StatelessWidget {
       (label: 'Musim Bumi', onTap: () => onOpenRoute('/seasons')),
       (label: 'Gerhana 3D', onTap: () => onOpenRoute('/eclipse')),
       (label: 'Trivia', onTap: () => onOpenRoute('/trivia')),
-      (label: 'Focus', onTap: onOpenFocus),
+      (label: 'Focus', onTap: () => onOpenFocus),
     ];
     return GridView.count(
       crossAxisCount: 2,
@@ -379,6 +390,7 @@ class _PassportChips extends StatelessWidget {
               fontSize: 12,
             ),
           ),
+        ),
       ],
     );
   }

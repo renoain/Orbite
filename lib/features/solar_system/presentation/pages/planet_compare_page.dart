@@ -1,18 +1,22 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:orbite/core/constants/nasa_images.dart';
+import 'package:orbite/app/di.dart';
 import 'package:orbite/core/theme/app_theme.dart';
 import 'package:orbite/core/widgets/nasa_image.dart';
+import 'package:orbite/features/solar_system/domain/entities/planet_summary.dart';
 
 class PlanetComparePage extends StatefulWidget {
-  const PlanetComparePage({super.key});
+  const PlanetComparePage({
+    this.loadPlanets,
+  });
+
+  final Future<List<PlanetSummary>> Function()? loadPlanets;
 
   @override
-  State<PlanetComparePage> createState() => _PlanetComparePageState();
+State<PlanetComparePage> createState() => _PlanetComparePageState();
 }
 
 class _PlanetComparePageState extends State<PlanetComparePage> {
@@ -28,7 +32,7 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
     _Metric(key: 'gravity', label: 'Gravitasi', unit: 'x Bumi'),
   ];
 
-  List<Map<String, dynamic>> _planets = <Map<String, dynamic>>[];
+  List<PlanetSummary> _planets = <PlanetSummary>[];
   bool _loading = true;
   String? _error;
   String? _a;
@@ -46,17 +50,12 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
       _error = null;
     });
     try {
-      final jsonStr = await rootBundle.loadString('assets/mock/planets.json');
-      final list = json.decode(jsonStr) as List<dynamic>;
-      final planets = list
-          .cast<Map<String, dynamic>>()
-          .where((planet) => planet['id'] != 'sun')
-          .toList();
+      final planets = (loadPlanets ?? () => AppDependencies.getPlanets())();
       if (!mounted) return;
       setState(() {
         _planets = planets;
-        _a = planets.isNotEmpty ? planets.first['name'] as String? : null;
-        _b = planets.length > 1 ? planets[1]['name'] as String? : null;
+        _a = planets.isNotEmpty ? planets.first.displayName : null;
+        _b = planets.length > 1 ? planets[1].displayName : null;
         _loading = false;
       });
     } catch (_) {
@@ -68,18 +67,30 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
     }
   }
 
-  Map<String, dynamic>? _find(String? name) {
+  PlanetSummary? _findPlanet(String? name) {
     if (name == null) return null;
-    for (final planet in _planets) {
-      if (planet['name'] == name) return planet;
-    }
-    return null;
+    return _planets.firstWhere(
+      (planet) => planet.displayName == name || planet.name == name,
+      orElse: () => null,
+    );
   }
 
-  double _val(Map<String, dynamic>? planet, String key) {
+  double _val(PlanetSummary? planet, String key) {
     if (planet == null) return 0;
-    final value = planet[key];
-    if (value is num) return value.toDouble();
+    switch (key) {
+      case 'diameter':
+        return planet.diameterKm?.toDouble() ?? 0;
+      case 'distance':
+        return planet.distance?.toDouble() ?? 0;
+      case 'dayLength':
+        return planet.dayLengthHours?.toDouble() ?? 0;
+      case 'orbitalPeriod':
+        return planet.orbitalPeriodDays?.toDouble() ?? 0;
+      case 'moons':
+        return planet.moons?.toInt() ?? 0;
+      case 'gravity':
+        return planet.gravity?.toDouble() ?? 0;
+    }
     return 0;
   }
 
@@ -91,17 +102,42 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
     });
   }
 
-  String _conclusion(Map<String, dynamic> a, Map<String, dynamic> b) {
+  String _conclusion(PlanetSummary? a, PlanetSummary? b) {
     final diameterA = _val(a, 'diameter');
     final diameterB = _val(b, 'diameter');
     if (diameterA == 0 || diameterB == 0 || diameterA == diameterB) return '';
-    final bigger = diameterA > diameterB ? a['name'] : b['name'];
-    final smaller = diameterA > diameterB ? b['name'] : a['name'];
+    final bigger = diameterA > diameterB ? a!.displayName : b!.displayName;
+    final smaller = diameterA > diameterB ? b!.displayName : a!.displayName;
     final factor = diameterA > diameterB
         ? diameterA / diameterB
         : diameterB / diameterA;
     return '$bigger ${_formatNumber(factor)} kali lebih besar dari $smaller '
         'berdasarkan diameter.';
+  }
+
+  String _formatNumber(double value) {
+    final isWhole = value == value.roundToDouble();
+    final decimals = isWhole ? 0 : (value.abs() < 10 ? 2 : 1);
+    final fixed = value.toStringAsFixed(decimals);
+    final parts = fixed.split('.');
+    final whole = _groupThousands(parts[0]);
+    if (parts.length == 1) return whole;
+    return '$whole,${parts[1]}';
+  }
+
+  String _groupThousands(String digits) {
+    var text = digits;
+    var sign = '';
+    if (text.startsWith('-')) {
+      sign = '-';
+      text = text.substring(1);
+    }
+    final buffer = StringBuffer();
+    for (var index = 0; index < text.length; index++) {
+      if (index > 0 && (text.length - index) % 3 == 0) buffer.write('.');
+      buffer.write(text[index]);
+    }
+    return '$sign$buffer';
   }
 
   @override
@@ -148,8 +184,8 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
         onAction: _load,
       );
     }
-    final planetA = _find(_a);
-    final planetB = _find(_b);
+    final planetA = _findPlanet(_a);
+    final planetB = _findPlanet(_b);
     if (planetA == null || planetB == null) {
       return _StateMessage(
         icon: Icons.error_outline,
@@ -209,8 +245,8 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
         ),
         const SizedBox(height: 20),
         _LegendRow(
-          nameA: planetA['name'] as String? ?? '',
-          nameB: planetB['name'] as String? ?? '',
+          nameA: _a ?? '',
+          nameB: _b ?? '',
           colorA: _colorA,
           colorB: _colorB,
         ),
@@ -225,8 +261,8 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
                     const Divider(height: 1, color: Colors.white12),
                   _MetricRow(
                     metric: _metrics[index],
-                    valueA: _val(planetA, _metrics[index].key),
-                    valueB: _val(planetB, _metrics[index].key),
+                    valueA: _val(_planets[_a != null ? _planets.indexWhere((p) => p.displayName == _a ?? '') : 0], _metrics[index].key),
+                    valueB: _val(_planets[_b != null ? _planets.indexWhere((p) => p.displayName == _b ?? '') : 0], _metrics[index].key),
                     colorA: _colorA,
                     colorB: _colorB,
                   ),
@@ -256,7 +292,7 @@ class _SelectorCard extends StatelessWidget {
 
   final String label;
   final String? value;
-  final List<Map<String, dynamic>> planets;
+  final List<PlanetSummary> planets;
   final String? exclude;
   final Color color;
   final ValueChanged<String?> onChanged;
@@ -267,15 +303,15 @@ class _SelectorCard extends StatelessWidget {
     final selected = _findPlanet(planets, value);
     final image = selected == null
         ? ''
-        : (NasaImages.planet[selected['id'] as String? ?? ''] ??
-              selected['image_url'] as String? ??
-              '');
+        : selected.textureUrl.isNotEmpty
+            ? selected.textureUrl
+            : selected.imageUrl;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
+        border: Border.color(color.withValues(alpha: 0.45)),
       ),
       child: Row(
         children: [
@@ -284,7 +320,7 @@ class _SelectorCard extends StatelessWidget {
             height: 48,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: color.withValues(alpha: 0.7)),
+              border: Border.color(color.withValues(alpha: 0.7)),
             ),
             child: ClipOval(
               child: NasaImage(
@@ -318,14 +354,14 @@ class _SelectorCard extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                     items: planets
-                        .where((planet) => planet['name'] != exclude)
+                        .where((planet) => planet.displayName != exclude)
                         .map((planet) {
-                          final name = planet['name'] as String? ?? '';
-                          return DropdownMenuItem<String>(
-                            value: name,
-                            child: Text(name),
-                          );
-                        })
+                      final name = planet.displayName;
+                      return DropdownMenuItem<String>(
+                        value: name,
+                        child: Text(name),
+                      );
+                    })
                         .toList(),
                     onChanged: onChanged,
                   ),
@@ -448,7 +484,7 @@ class _MetricRow extends StatelessWidget {
         children: [
           Text(
             metric.label,
-            style: theme.textTheme.labelMedium?.copyWith(color: Colors.white70),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white70),
           ),
           const SizedBox(height: 8),
           Row(
@@ -541,7 +577,7 @@ class _ConclusionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.secondary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.secondary.withValues(alpha: 0.4)),
+        border: Border.color(AppColors.secondary.withValues(alpha: 0.4)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -551,7 +587,7 @@ class _ConclusionCard extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.4),
             ),
           ),
         ],
@@ -560,54 +596,12 @@ class _ConclusionCard extends StatelessWidget {
   }
 }
 
-class _StateMessage extends StatelessWidget {
-  const _StateMessage({
-    required this.icon,
-    required this.title,
-    required this.message,
-    required this.actionLabel,
-    required this.onAction,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-  final String actionLabel;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: Colors.white54),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _Metric {
-  const _Metric({required this.key, required this.label, required this.unit});
+  const _Metric({
+    required this.key,
+    required this.label,
+    required this.unit,
+  });
 
   final String key;
   final String label;
@@ -615,12 +609,12 @@ class _Metric {
 }
 
 Map<String, dynamic>? _findPlanet(
-  List<Map<String, dynamic>> planets,
+  List<PlanetSummary> planets,
   String? name,
 ) {
   if (name == null) return null;
   for (final planet in planets) {
-    if (planet['name'] == name) return planet;
+    if (planet.displayName == name || planet.name == name) return planet;
   }
   return null;
 }

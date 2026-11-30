@@ -21,7 +21,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: LearnPage()));
+    await tester.pumpWidget(
+      MaterialApp(home: LearnPage(loadPlanets: () async => fakePlanets())),
+    );
     await tester.pump();
     await _waitForLoad(tester);
 

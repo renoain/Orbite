@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:orbite/features/solar_system/presentation/pages/planet_compare_page.dart';
+import 'support/fake_planets.dart';
 
 Future<void> _waitForLoad(WidgetTester tester) async {
   await tester.runAsync(() async {
@@ -17,7 +19,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: PlanetComparePage()));
+    await tester.pumpWidget(
+      MaterialApp(home: PlanetComparePage(loadPlanets: () async => fakePlanets())),
+    );
     await tester.pump();
     await _waitForLoad(tester);
 
