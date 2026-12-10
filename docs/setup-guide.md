@@ -19,14 +19,16 @@
 
 ## 2. Struktur Proyek
 
-- **Flutter (Frontend):** `D:\project\orbite`
-- **Laravel (Backend):** `D:\project\orbite-api`
+- **Repo (monorepo):** `D:\project\orbite`
+- **Flutter (Frontend):** `D:\project\orbite` (root repo)
+- **Laravel (Backend):** `D:\project\orbite\api`
+- **Arsip lama:** `D:\project\orbite-api` (backup, jangan dipakai)
 
 ## 3. Cara Menjalankan
 
 ### 1. Jalankan Laravel:
 ```bash
-cd D:\project\orbite-api
+cd D:\project\orbite\api
 php artisan serve
 ```
 API akan berjalan di `http://localhost:8000/api/v1`.
@@ -41,7 +43,7 @@ flutter run -d chrome
 Flutter memanggil API Laravel di `http://localhost:8000/api/v1`.
 
 ### Catatan CORS
-Jika ada error CORS, periksa `orbite-api/config/cors.php`.
+Jika ada error CORS, periksa `api/config/cors.php`.
 
 ## 4. Database Information
 
@@ -78,29 +80,50 @@ Jika ada error CORS, periksa `orbite-api/config/cors.php`.
 - Laravel: `storage/logs/laravel.log`
 - Flutter: `flutter doctor` untuk info sistem
 
-## 7. Cloud Storage (Cloudinary) — Upload Manual
+## 7. Cloud Storage (Cloudinary)
 
-Gambar 2D (`image_url`) disajikan dari Cloudinary; tekstur 3D (`texture_url`) tetap lokal. Upload dilakukan manual sekali, lalu URL dibangun otomatis dari `IMAGE_CDN_BASE` + public ID.
+Gambar 2D (`image_url`) disajikan dari Cloudinary; tekstur 3D (`texture_url`) tetap lokal. Kredensial Cloudinary hanya disimpan di `api/.env` (server-side), tidak di repo dan tidak di aplikasi Flutter.
 
-### Langkah
-1. Buat akun Cloudinary, catat **cloud name**.
-2. Upload gambar ke folder/public ID berikut (harus sama dengan seeder):
-   - Planet: `orbite/planets/mercury`, `venus`, `earth`, `mars`, `jupiter`, `saturn`, `uranus`, `neptune`.
-   - Interior (yang ada file): `orbite/interior/earth_crust`, `orbite/interior/mars_interior`.
-3. Set di `orbite-api/.env`:
-   ```env
-   IMAGE_CDN_BASE=https://res.cloudinary.com/<cloud_name>/image/upload/f_auto,q_auto
-   ```
-4. Terapkan:
-   ```bash
-   php artisan config:clear
-   php artisan db:seed --class=PlanetSeeder
-   php artisan db:seed --class=InteriorLayerSeeder
-   ```
-5. Verifikasi: `GET /api/v1/planets` → `image_url` berupa `https://...`.
-6. Untuk kembali ke aset lokal (dev), kosongkan `IMAGE_CDN_BASE` lalu reseed.
+### Konfigurasi
+Isi `api/.env`:
+
+```env
+CLOUDINARY_CLOUD_NAME=<cloud_name>
+CLOUDINARY_API_KEY=<api_key>
+CLOUDINARY_API_SECRET=<api_secret>
+CLOUDINARY_FOLDER=orbite
+IMAGE_CDN_BASE=https://res.cloudinary.com/<cloud_name>/image/upload/f_auto,q_auto
+```
+
+`IMAGE_CDN_BASE` boleh kosong; nilainya diturunkan otomatis dari `CLOUDINARY_CLOUD_NAME`.
+
+### Upload dan simpan URL ke database
+
+```bash
+php artisan cloudinary:upload path/ke/gambar.jpg --public-id=earth --planet=Earth
+php artisan cloudinary:upload path/ke/layer.jpg --public-id=earth_crust --planet=Earth --layer=Crust
+```
+
+- `--planet` menerima UUID, urutan (`3`), atau nama (`Earth`).
+- Tanpa `--planet`, file hanya diupload dan URL ditampilkan.
+- `--folder` default `orbite`; `--public-id` default nama file.
+- URL dari `secure_url` disimpan ke `planets.image_url` atau `interior_layers.image_url`.
+
+### Seed data gambar yang sudah ada
+
+Public ID mengikuti aset yang sudah diupload: `mercury`, `venus`, `earth`, `mars`, `jupiter`, `saturn`, `uranus`, `neptune`, serta `mercury_interior`, `venus_interior`, `earth_crust`, `mars_interior`, `jupiter_interior`, `saturn_interior`, `uranus_interior`, `neptune_interior`.
+
+```bash
+php artisan config:clear
+php artisan db:seed --class=PlanetSeeder
+php artisan db:seed --class=InteriorLayerSeeder
+```
+
+### Verifikasi
+
+`GET /api/v1/planets` → `image_url` berupa `https://res.cloudinary.com/<cloud_name>/...`.
 
 ### Catatan
-- Tanpa SDK/API key di aplikasi; cukup URL publik (aman untuk repo).
-- Lapisan interior planet selain Bumi/Mars belum punya public ID → masih memakai tekstur lokal. Tambahkan `image_id` di `InteriorLayerSeeder` bila gambarnya sudah diupload.
+- API secret tidak boleh masuk Flutter atau repo; hanya `api/.env` yang gitignored.
 - `f_auto,q_auto` membuat Cloudinary otomatis memilih format/kompresi terbaik.
+- Untuk kembali ke aset lokal (dev), kosongkan `IMAGE_CDN_BASE` dan `CLOUDINARY_CLOUD_NAME` lalu reseed.

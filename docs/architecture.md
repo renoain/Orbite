@@ -8,6 +8,14 @@ Aplikasi ini menggunakan arsitektur **client-server**:
 - **Backend**: Laravel (REST API)
 - **Database**: MySQL
 
+### Struktur Repo (Monorepo)
+
+- `lib/`, `test/`, `assets/`, `web/`, `android/`, `ios/` — aplikasi Flutter di root repo.
+- `api/` — backend Laravel (controller, model, migrasi, seeder, konfigurasi).
+- `docs/`, `.agents/` — dokumentasi dan aturan kerja.
+
+Keputusan konsolidasi ini dicatat di `docs/adr/005-backend-laravel-di-dalam-repo.md`.
+
 ## 2. Prinsip Arsitektur
 
 - **Separation of Concerns**: UI (Flutter) tidak boleh mengakses database langsung. Semua data melalui API Laravel.
@@ -146,4 +154,6 @@ Lapisan jaringan disiapkan sebelum penyambungan UI. `PlanetListPage` dan `Planet
   - `data/repositories/planet_repository_impl.dart` — implementasi repository.
 - `lib/app/di.dart` — `AppDependencies` (DI manual) menyediakan `ApiClient`, repository, dan use case.
 
-Catatan model data: API kini mengembalikan `name_id`, `distance`, `diameter_km`, `day_length_hours`, `orbital_period_days`, `moons`, `gravity`, dan `texture_url` (lihat ADR 004). `image_url` akan berisi URL cloud saat produksi; `texture_url` dipakai untuk scene 3D saat dev.
+Catatan model data: API kini mengembalikan `name_id`, `distance`, `diameter_km`, `day_length_hours`, `orbital_period_days`, `moons`, `gravity`, dan `texture_url` (lihat ADR 004). `image_url` berisi URL Cloudinary penuh; `texture_url` dipakai untuk scene 3D saat dev.
+
+Upload gambar ditangani backend lewat `App\Services\CloudinaryService` (signed upload) dan command `cloudinary:upload`; kredensial hanya ada di `api/.env`, tidak di Flutter (lihat ADR 006).

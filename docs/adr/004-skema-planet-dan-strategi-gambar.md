@@ -43,3 +43,7 @@ Keputusan penyedia gambar: **Cloudinary**, dengan **upload manual sekali** (tanp
 - `texture_url` tetap aset lokal untuk scene 3D.
 - Public ID yang dipakai: `orbite/planets/<slug>` dan `orbite/interior/earth_crust`, `orbite/interior/mars_interior` (lapisan lain menyusul).
 - Tanpa kredensial di repo; hanya URL publik. Ganti penyedia nanti cukup re-upload + update `IMAGE_CDN_BASE`/public ID, tanpa ubah skema.
+
+## Pembaruan (2026-12-10): Upload dari Backend
+
+Upload manual diganti upload server-side lewat `App\Services\CloudinaryService` dan command `cloudinary:upload`; kredensial hanya di `api/.env`. Lihat `docs/adr/006-upload-cloudinary-dari-backend.md`.

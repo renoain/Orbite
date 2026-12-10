@@ -45,14 +45,16 @@ Status: codebase masih kerangka. Dokumen di `docs/` adalah template yang wajib d
 - `.agents/README.md` berisi katalog skill dan kapan dipakai.
 
 ## Lokasi Proyek
-- Flutter: `D:\project\orbite`
-- Laravel: `D:\project\orbite-api`
+- Repo (monorepo): `D:\project\orbite`
+- Flutter (frontend): `D:\project\orbite`
+- Laravel (backend): `D:\project\orbite\api`
+- Arsip lama: `D:\project\orbite-api` (backup, jangan dipakai)
 
 ## Perintah Menjalankan
-- Laravel: `cd D:\project\orbite-api && php artisan serve`
+- Laravel: `cd D:\project\orbite\api && php artisan serve`
 - Flutter: `cd D:\project\orbite && flutter run -d chrome`
 
-Catatan: Jangan pindahkan migrasi Laravel ke folder Flutter. Keduanya terpisah.
+Catatan: Flutter di root repo, Laravel di `api/`. Migrasi Laravel tetap di `api/database/migrations`, jangan dipindah ke Flutter.
 
 ## Verifikasi
 

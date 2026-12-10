@@ -1,3 +1,58 @@
+## [2026-12-10] - INFRA - MEDIUM
+
+### Summary
+- Menyambungkan Cloudinary ke backend lewat kredensial di `api/.env`, signed upload server-side, dan command `cloudinary:upload` yang menyimpan URL gambar ke database. Seeder memakai public ID aset yang sudah diunggah.
+
+### Files Added
+- `api/app/Services/CloudinaryService.php` — signed upload + URL delivery
+- `api/app/Console/Commands/CloudinaryUpload.php` — upload lalu update `planets`/`interior_layers`
+- `docs/adr/006-upload-cloudinary-dari-backend.md` — keputusan upload dari backend
+
+### Files Modified
+- `api/.env.example` — variabel `CLOUDINARY_*`
+- `api/config/orbite.php` — blok `cloudinary`, `image_cdn_base` diturunkan dari cloud name
+- `api/database/seeders/PlanetSeeder.php`, `api/database/seeders/InteriorLayerSeeder.php` — public ID sesuai aset Cloudinary
+- `docs/setup-guide.md`, `docs/adr/004-skema-planet-dan-strategi-gambar.md`
+
+### Impact
+- 8 planet dan 8 lapisan interior kini punya `image_url` Cloudinary.
+- API secret hanya di `api/.env` (gitignored); tidak ada di Flutter atau repo.
+- `IMAGE_CDN_BASE` kosong → fallback aset lokal.
+
+### Verification
+- `php artisan test` dari `api/`: 2 passed
+- `php artisan db:seed --class=PlanetSeeder` dan `InteriorLayerSeeder`: 8 planet / 8 layer
+- `image_url` di database berisi `https://res.cloudinary.com/seuzoqw7/...`
+- Cloudinary Admin API dengan kredensial baru: HTTP 200
+
+---
+
+## [2026-12-09] - INFRA - MEDIUM
+
+### Summary
+- Menyatukan backend Laravel ke dalam repo Flutter di `api/`, sebelumnya terpisah di `D:\project\orbite-api`.
+
+### Files Added
+- `api/` — proyek Laravel lengkap (app, config, database, routes, storage, vendor)
+- `docs/adr/005-backend-laravel-di-dalam-repo.md` — keputusan konsolidasi repo
+
+### Files Modified
+- `AGENTS.md` — lokasi proyek dan perintah menjalankan Laravel
+- `docs/setup-guide.md` — path backend menjadi `api/`
+- `docs/architecture.md` — struktur repo monorepo
+
+### Impact
+- Backend dijalankan dari `D:\project\orbite\api`; MySQL `orbite_db` dan endpoint tidak berubah.
+- `api/.env`, `api/vendor`, dan artefak build di-ignore oleh `api/.gitignore`.
+- Folder lama `D:\project\orbite-api` disimpan sebagai backup, tidak dipakai.
+
+### Verification
+- `php artisan migrate:status` dari `api/`: semua migrasi `Ran`
+- `php artisan test` dari `api/`: 2 passed
+- `flutter analyze` / `flutter test`: masih gagal karena error pre-existing di `cosmic_explore.dart`, `planet_compare_page.dart`, dan `learn_page.dart` (bukan akibat pemindahan folder)
+
+---
+
 ## [2026-11-27] - INFRA - MEDIUM
 
 ### Summary
