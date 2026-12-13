@@ -1,14 +1,8 @@
-import 'dart:convert';
-
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:orbite/app/di.dart';
-import 'package:orbite/core/widgets/nasa_image.dart';
-import 'package:orbite/features/learn/presentation/pages/learn_page.dart';
+import 'package:orbite/features/solar_system/presentation/widgets/rotating_planet_3d.dart';
 import 'package:orbite/features/solar_system/domain/entities/planet_summary.dart';
 
 class LearnPlanet {
@@ -25,6 +19,7 @@ class LearnPlanet {
 
 class LearnPage extends StatefulWidget {
   const LearnPage({
+    super.key,
     this.isActive = true,
     this.loadPlanets,
   });
@@ -62,12 +57,13 @@ class _LearnPageState extends State<LearnPage> {
       _error = null;
     });
     try {
-      final summaries = (widget.loadPlanets ?? () => AppDependencies.getPlanets())();
+      final loader = widget.loadPlanets ?? AppDependencies.getPlanets.call;
+      final summaries = await loader();
       final planets = <LearnPlanet>[
         for (final summary in summaries)
-          if (summary.name != 'Matahari')
+          if (summary.displayName != 'Matahari')
             LearnPlanet(
-              name: summary.name,
+              name: summary.displayName,
               description: summary.description,
               texture: summary.textureUrl.isNotEmpty
                   ? summary.textureUrl
@@ -123,7 +119,6 @@ class _LearnPageState extends State<LearnPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Material(
       type: MaterialType.transparency,
       child: _buildContent(context),
@@ -151,49 +146,42 @@ class _LearnPageState extends State<LearnPage> {
     final featured = _featuredPlanet!;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView(
-          padding: EdgeInsets.only(bottom: bottomInset + 104),
-          children: [
-            SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Text(
-                  'Pelajari Planet',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+    return Container(
+      color: Color(0xFF0B0B0B),
+      child: ListView(
+        padding: EdgeInsets.only(bottom: bottomInset + 104),
+        children: [
+          Center(
+            child: RotatingPlanet3D(
+              texturePath: featured.texture.isNotEmpty
+                  ? featured.texture
+                  : 'assets/textures/planet_earth_jpg.jpg',
+              size: 150,
             ),
-            _Section(
-              title: 'Planet Hari Ini',
-              child: _FeaturedPlanetCard(
-                planet: featured,
-                onTap: () => _openPlanet(featured.name),
-              ),
+          ),
+          _Section(
+            title: 'Planet Hari Ini',
+            child: _FeaturedPlanetCard(
+              planet: featured,
+              onTap: () => _openPlanet(featured.name),
             ),
-            _Section(
-              title: 'Menu Cepat',
-              child: _QuickMenu(
-                onOpenRoute: _openRoute,
-                onOpenFocus: () => _openPlanet(featured.name),
-              ),
+          ),
+          _Section(
+            title: 'Menu',
+            child: _QuickMenu(
+              onOpenRoute: _openRoute,
+              onOpenFocus: () => _openPlanet(featured.name),
             ),
-            _Section(
-              title: 'Paspor Planet',
-              child: _PassportChips(
-                planets: _planets,
-                visited: _visited,
-                onOpen: _openPlanet,
-              ),
+          ),
+          _Section(
+            title: 'Paspor Planet',
+            child: _PassportChips(
+              planets: _planets,
+              visited: _visited,
+              onOpen: _openPlanet,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -236,54 +224,15 @@ class _FeaturedPlanetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      button: true,
-      label: 'Planet hari ini, ${planet.name}',
-      child: Material(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    height: 120,
-                    child: planet.texture.isEmpty
-                        ? const ColoredBox(color: Color(0xFF262626))
-                        : NasaImage(
-                            url: planet.texture,
-                            fit: BoxFit.cover,
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  planet.name,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  planet.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.white70,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ),
-          ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Text(
+        planet.name,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
         ),
+        textAlign: TextAlign.center,
       ),
     );
   }
@@ -298,56 +247,184 @@ class _QuickMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = [
-      (label: 'Daftar Planet', onTap: () => onOpenRoute('/planets')),
-      (label: 'Bandingkan', onTap: () => onOpenRoute('/compare')),
-      (label: 'Musim Bumi', onTap: () => onOpenRoute('/seasons')),
-      (label: 'Gerhana 3D', onTap: () => onOpenRoute('/eclipse')),
-      (label: 'Trivia', onTap: () => onOpenRoute('/trivia')),
-      (label: 'Focus', onTap: () => onOpenFocus),
+      (
+        label: 'Daftar Planet',
+        note: 'Semua planet',
+        icon: Icons.public,
+        onTap: () => onOpenRoute('/planets'),
+      ),
+      (
+        label: 'Bandingkan',
+        note: 'Ukuran & jarak',
+        icon: Icons.compare_arrows,
+        onTap: () => onOpenRoute('/compare'),
+      ),
+      (
+        label: 'Musim Bumi',
+        note: 'Kemiringan sumbu',
+        icon: Icons.wb_sunny,
+        onTap: () => onOpenRoute('/seasons'),
+      ),
+      (
+        label: 'Gerhana 3D',
+        note: 'Matahari, Bumi, Bulan',
+        icon: Icons.contrast,
+        onTap: () => onOpenRoute('/eclipse'),
+      ),
+      (
+        label: 'Trivia',
+        note: 'Kuis singkat',
+        icon: Icons.quiz,
+        onTap: () => onOpenRoute('/trivia'),
+      ),
+      (
+        label: 'Focus',
+        note: 'Planet terpilih',
+        icon: Icons.center_focus_strong,
+        onTap: onOpenFocus,
+      ),
     ];
-    return GridView.count(
-      crossAxisCount: 2,
+    return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 2.2,
-      children: [
-        for (final item in items)
-          _QuickMenuCard(label: item.label, onTap: item.onTap),
-      ],
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        mainAxisExtent: 124,
+      ),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        return _QuickMenuCard(
+          label: item.label,
+          note: item.note,
+          icon: item.icon,
+          onTap: item.onTap,
+        );
+      },
     );
   }
 }
 
-class _QuickMenuCard extends StatelessWidget {
-  const _QuickMenuCard({required this.label, required this.onTap});
+class _QuickMenuCard extends StatefulWidget {
+  const _QuickMenuCard({
+    required this.label,
+    required this.note,
+    required this.icon,
+    required this.onTap,
+  });
 
   final String label;
+  final String note;
+  final IconData icon;
   final VoidCallback onTap;
+
+  @override
+  State<_QuickMenuCard> createState() => _QuickMenuCardState();
+}
+
+class _QuickMenuCardState extends State<_QuickMenuCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scaleAnimation;
+  bool _pressed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 120));
+    _scaleAnimation = Tween<double>(begin: 1, end: 0.95).animate(_controller);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+    if (value) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final accent = theme.colorScheme.secondary;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Semantics(
       button: true,
-      label: label,
+      excludeSemantics: true,
+      label: '${widget.label}. ${widget.note}',
       child: Material(
         color: const Color(0xFF1A1A1A),
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                label,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+          onTap: widget.onTap,
+          onTapDown: (_) => _setPressed(true),
+          onTapUp: (_) => _setPressed(false),
+          onTapCancel: () => _setPressed(false),
+          borderRadius: BorderRadius.circular(16),
+          child: AnimatedBuilder(
+            animation: _scaleAnimation,
+            child: Container(
+              width: 80,
+              height: 124,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: isDark
+                    ? LinearGradient(
+                        colors: [Color(0xFF1A1A1A), Color(0xFF2A2A2A)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      )
+                    : null,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      widget.icon,
+                      size: 32,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      widget.label,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      widget.note,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white70,
+                        fontSize: 10,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
+            ),
+            builder: (context, child) => Transform.scale(
+              scale: _scaleAnimation.value,
+              child: child,
             ),
           ),
         ),
@@ -390,7 +467,6 @@ class _PassportChips extends StatelessWidget {
               fontSize: 12,
             ),
           ),
-        ),
       ],
     );
   }

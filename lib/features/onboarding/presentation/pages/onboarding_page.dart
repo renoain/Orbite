@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+const String _onboardingBackgroundFallback =
+    'assets/images/onboarding/background.jpg';
+
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
 
@@ -62,7 +65,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
         fit: StackFit.expand,
         children: [
           Image.asset(
-            'assets/images/onboarding/background.jpg',
+            _onboardingBackgroundFallback,
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) =>
                 Container(color: Colors.black),
@@ -155,7 +158,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.08),
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white24),
+              border: Border.all(color: Colors.white54),
             ),
             child: Icon(
               slide.icon,
@@ -196,7 +199,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
           shape: BoxShape.circle,
           color: _currentPage == index
               ? theme.colorScheme.secondary
-              : Colors.white24,
+              : Colors.white54,
         ),
       ),
     );

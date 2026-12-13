@@ -11,7 +11,7 @@
 | name_id | VARCHAR(255) | Nama Indonesia untuk tampilan |
 | description | TEXT | Deskripsi planet |
 | fun_fact | TEXT | Fakta unik |
-| image_url | VARCHAR(255) | URL gambar planet (URL cloud di produksi, path aset saat dev) |
+| image_url | VARCHAR(255) | Path aset lokal gambar planet (contoh `assets/textures/earth.jpg`) |
 | order | INT | Urutan dari Matahari |
 | distance | DOUBLE | Jarak dari Matahari (juta km) |
 | diameter_km | INT UNSIGNED | Diameter (km) |
@@ -19,7 +19,7 @@
 | orbital_period_days | INT UNSIGNED | Periode orbit (hari) |
 | moons | INT UNSIGNED | Jumlah bulan |
 | gravity | DOUBLE | Gravitasi (x Bumi) |
-| texture_url | VARCHAR(255) | Path tekstur lokal untuk scene 3D (dev) |
+| texture_url | VARCHAR(255) | Path aset lokal tekstur scene 3D (contoh `assets/textures/earth.jpg`) |
 | created_at | TIMESTAMP | Waktu dibuat |
 | updated_at | TIMESTAMP | Waktu diperbarui |
 

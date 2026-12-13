@@ -1,7 +1,6 @@
-import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'package:orbite/app/di.dart';
 import 'package:orbite/core/theme/app_theme.dart';
@@ -9,14 +8,12 @@ import 'package:orbite/core/widgets/nasa_image.dart';
 import 'package:orbite/features/solar_system/domain/entities/planet_summary.dart';
 
 class PlanetComparePage extends StatefulWidget {
-  const PlanetComparePage({
-    this.loadPlanets,
-  });
+  const PlanetComparePage({super.key, this.loadPlanets});
 
   final Future<List<PlanetSummary>> Function()? loadPlanets;
 
   @override
-State<PlanetComparePage> createState() => _PlanetComparePageState();
+  State<PlanetComparePage> createState() => _PlanetComparePageState();
 }
 
 class _PlanetComparePageState extends State<PlanetComparePage> {
@@ -50,7 +47,8 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
       _error = null;
     });
     try {
-      final planets = (loadPlanets ?? () => AppDependencies.getPlanets())();
+      final loader = widget.loadPlanets ?? AppDependencies.getPlanets.call;
+      final planets = await loader();
       if (!mounted) return;
       setState(() {
         _planets = planets;
@@ -67,14 +65,6 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
     }
   }
 
-  PlanetSummary? _findPlanet(String? name) {
-    if (name == null) return null;
-    return _planets.firstWhere(
-      (planet) => planet.displayName == name || planet.name == name,
-      orElse: () => null,
-    );
-  }
-
   double _val(PlanetSummary? planet, String key) {
     if (planet == null) return 0;
     switch (key) {
@@ -87,7 +77,7 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
       case 'orbitalPeriod':
         return planet.orbitalPeriodDays?.toDouble() ?? 0;
       case 'moons':
-        return planet.moons?.toInt() ?? 0;
+        return planet.moons?.toDouble() ?? 0;
       case 'gravity':
         return planet.gravity?.toDouble() ?? 0;
     }
@@ -184,8 +174,8 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
         onAction: _load,
       );
     }
-    final planetA = _findPlanet(_a);
-    final planetB = _findPlanet(_b);
+    final planetA = _findPlanet(_planets, _a);
+    final planetB = _findPlanet(_planets, _b);
     if (planetA == null || planetB == null) {
       return _StateMessage(
         icon: Icons.error_outline,
@@ -258,11 +248,11 @@ class _PlanetComparePageState extends State<PlanetComparePage> {
               children: [
                 for (var index = 0; index < _metrics.length; index++) ...[
                   if (index > 0)
-                    const Divider(height: 1, color: Colors.white12),
+                    const Divider(height: 1, color: AppColors.border),
                   _MetricRow(
                     metric: _metrics[index],
-                    valueA: _val(_planets[_a != null ? _planets.indexWhere((p) => p.displayName == _a ?? '') : 0], _metrics[index].key),
-                    valueB: _val(_planets[_b != null ? _planets.indexWhere((p) => p.displayName == _b ?? '') : 0], _metrics[index].key),
+                    valueA: _val(planetA, _metrics[index].key),
+                    valueB: _val(planetB, _metrics[index].key),
                     colorA: _colorA,
                     colorB: _colorB,
                   ),
@@ -304,14 +294,14 @@ class _SelectorCard extends StatelessWidget {
     final image = selected == null
         ? ''
         : selected.textureUrl.isNotEmpty
-            ? selected.textureUrl
-            : selected.imageUrl;
+        ? selected.textureUrl
+        : selected.imageUrl;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.color(color.withValues(alpha: 0.45)),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
       ),
       child: Row(
         children: [
@@ -320,7 +310,7 @@ class _SelectorCard extends StatelessWidget {
             height: 48,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.color(color.withValues(alpha: 0.7)),
+              border: Border.all(color: color.withValues(alpha: 0.7)),
             ),
             child: ClipOval(
               child: NasaImage(
@@ -356,12 +346,12 @@ class _SelectorCard extends StatelessWidget {
                     items: planets
                         .where((planet) => planet.displayName != exclude)
                         .map((planet) {
-                      final name = planet.displayName;
-                      return DropdownMenuItem<String>(
-                        value: name,
-                        child: Text(name),
-                      );
-                    })
+                          final name = planet.displayName;
+                          return DropdownMenuItem<String>(
+                            value: name,
+                            child: Text(name),
+                          );
+                        })
                         .toList(),
                     onChanged: onChanged,
                   ),
@@ -473,7 +463,6 @@ class _MetricRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final maxValue = math.max(valueA, valueB);
     final ratioA = maxValue > 0 ? (valueA / maxValue).clamp(0.0, 1.0) : 0.0;
     final ratioB = maxValue > 0 ? (valueB / maxValue).clamp(0.0, 1.0) : 0.0;
@@ -484,7 +473,8 @@ class _MetricRow extends StatelessWidget {
         children: [
           Text(
             metric.label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white70),
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: Colors.white70),
           ),
           const SizedBox(height: 8),
           Row(
@@ -571,13 +561,12 @@ class _ConclusionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.secondary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(16),
-        border: Border.color(AppColors.secondary.withValues(alpha: 0.4)),
+        border: Border.all(color: AppColors.secondary.withValues(alpha: 0.4)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -587,7 +576,8 @@ class _ConclusionCard extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.4),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(height: 1.4),
             ),
           ),
         ],
@@ -596,22 +586,63 @@ class _ConclusionCard extends StatelessWidget {
   }
 }
 
-class _Metric {
-  const _Metric({
-    required this.key,
-    required this.label,
-    required this.unit,
+class _StateMessage extends StatelessWidget {
+  const _StateMessage({
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
   });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: theme.colorScheme.error),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: Colors.white70,
+              ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(onPressed: onAction, child: Text(actionLabel)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Metric {
+  const _Metric({required this.key, required this.label, required this.unit});
 
   final String key;
   final String label;
   final String unit;
 }
 
-Map<String, dynamic>? _findPlanet(
-  List<PlanetSummary> planets,
-  String? name,
-) {
+PlanetSummary? _findPlanet(List<PlanetSummary> planets, String? name) {
   if (name == null) return null;
   for (final planet in planets) {
     if (planet.displayName == name || planet.name == name) return planet;

@@ -1,20 +1,21 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:orbite/app/di.dart';
 import 'package:orbite/core/theme/app_theme.dart';
 import 'package:orbite/core/widgets/nasa_image.dart';
+import 'package:orbite/features/solar_system/domain/entities/planet_summary.dart';
 
 const _hairline = Color(0x1FFFFFFF);
 const _muted = Color(0xB3FFFFFF);
 const _subtle = Color(0x8AFFFFFF);
 
 class CosmicExplore extends StatefulWidget {
-  const CosmicExplore({
-    this.loadPlanets,
-  });
+  const CosmicExplore({super.key, this.loadPlanets});
 
   final Future<List<PlanetSummary>> Function()? loadPlanets;
 
@@ -27,20 +28,23 @@ class _CosmicExploreState extends State<CosmicExplore> {
   List<String> _visited = <String>[];
   bool _loading = true;
   String? _error;
+  Map<String, dynamic>? _featuredPlanet;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadProgress();
   }
 
-Future<void> _load() async {
+  Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final planets = (loadPlanets ?? () => AppDependencies.getPlanets())();
+      final loader = widget.loadPlanets ?? AppDependencies.getPlanets.call;
+      final planets = await loader();
       if (!mounted) return;
       setState(() {
         _planets = [
@@ -48,17 +52,18 @@ Future<void> _load() async {
             {
               'id': planet.id,
               'name': planet.displayName,
-              'texture': planet.textureUrl.isNotEmpty ? planet.textureUrl : planet.imageUrl,
+              'texture': planet.textureUrl.isNotEmpty
+                  ? planet.textureUrl
+                  : planet.imageUrl,
               'distance': planet.distance,
               'diameter': planet.diameterKm,
               'dayLength': planet.dayLengthHours,
               'orbitalPeriod': planet.orbitalPeriodDays,
               'moons': planet.moons,
               'gravity': planet.gravity,
-            }
+            },
         ];
-        _a = planets.isNotEmpty ? planets.first.displayName : null;
-        _b = planets.length > 1 ? planets[1].displayName : null;
+        _featuredPlanet = _getRandomPlanet();
         _loading = false;
       });
     } catch (_) {
@@ -69,6 +74,11 @@ Future<void> _load() async {
       });
     }
   }
+
+  Map<String, dynamic> _getRandomPlanet() {
+    if (_planets.isEmpty) return {};
+    final rand = Random();
+    return _planets[rand.nextInt(_planets.length)];
   }
 
   Future<void> _loadProgress() async {
@@ -76,19 +86,6 @@ Future<void> _load() async {
     if (!mounted) return;
     setState(() {
       _visited = prefs.getStringList('visited_planets') ?? <String>[];
-    });
-  }
-
-  Map<String, dynamic>? get _featuredPlanet {
-    if (_planets.isEmpty) return null;
-    final now = DateTime.now();
-    final dayOfYear = now.difference(DateTime(now.year)).inDays;
-    return _planets[dayOfYear % _planets.length];
-  }
-
-  void _openFocus(String name) {
-    Navigator.pushNamed(context, '/focus', arguments: name).then((_) {
-      if (mounted) _loadProgress();
     });
   }
 
@@ -105,8 +102,7 @@ Future<void> _load() async {
         onAction: _load,
       );
     }
-    final featured = _featuredPlanet;
-    if (featured == null) {
+    if (_featuredPlanet == null) {
       return _HomeMessage(
         title: 'Belum ada planet',
         message: 'Data planet masih kosong. Muat ulang untuk mencoba lagi.',
@@ -129,9 +125,10 @@ Future<void> _load() async {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _HeroPlanet(
-                planet: featured,
+                planet: _featuredPlanet!,
                 height: heroHeight,
-                onOpen: () => _openFocus(featured['name'] as String? ?? ''),
+                onOpen: () =>
+                    _openFocus(_featuredPlanet!['name'] as String? ?? ''),
               ),
               const _ExploreRail(),
               const _DailyFact(),
@@ -146,6 +143,12 @@ Future<void> _load() async {
         );
       },
     );
+  }
+
+  void _openFocus(String name) {
+    Navigator.pushNamed(context, '/focus', arguments: name).then((_) {
+      if (mounted) _loadProgress();
+    });
   }
 }
 
@@ -461,31 +464,31 @@ class _ExploreRail extends StatelessWidget {
     (
       title: 'Solar System',
       note: 'Model 3D interaktif',
-      image: 'assets/textures/sun.jpg',
+      icon: Icons.public,
       route: '/solar-system',
     ),
     (
       title: 'Fase Bulan',
       note: 'Siklus satu bulan',
-      image: 'assets/images/surface/moon_surface.jpg',
+      icon: Icons.nightlight_round,
       route: '/moon-phases',
     ),
     (
       title: 'Musim Bumi',
       note: 'Kemiringan & musim',
-      image: 'assets/images/surface/earth_surface.jpg',
+      icon: Icons.wb_sunny,
       route: '/seasons',
     ),
     (
       title: 'Gerhana 3D',
       note: 'Matahari, Bumi, Bulan',
-      image: 'assets/images/surface/moon_surface.jpg',
+      icon: Icons.contrast,
       route: '/eclipse',
     ),
     (
       title: 'Konstelasi',
       note: 'Peta langit malam',
-      image: 'assets/textures/stars.jpg',
+      icon: Icons.scatter_plot,
       route: '/constellations',
     ),
   ];
@@ -525,7 +528,7 @@ class _ExploreRail extends StatelessWidget {
                     return _DestinationCard(
                       title: dest.title,
                       note: dest.note,
-                      image: dest.image,
+                      icon: dest.icon,
                       onTap: () => Navigator.pushNamed(context, dest.route),
                     );
                   },
@@ -539,79 +542,122 @@ class _ExploreRail extends StatelessWidget {
   }
 }
 
-class _DestinationCard extends StatelessWidget {
+class _DestinationCard extends StatefulWidget {
   const _DestinationCard({
     required this.title,
     this.note = '',
-    required this.image,
+    required this.icon,
     required this.onTap,
   });
 
   final String title;
   final String? note;
-  final String image;
+  final IconData icon;
   final VoidCallback onTap;
+
+  @override
+  State<_DestinationCard> createState() => _DestinationCardState();
+}
+
+class _DestinationCardState extends State<_DestinationCard> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final duration = Duration(milliseconds: reduceMotion ? 0 : 120);
+    final accent = theme.colorScheme.secondary;
+    final note = widget.note ?? '';
+
     return Semantics(
       button: true,
-      label: '$title. ${note ?? ''}',
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: SizedBox(
-          width: 152,
-          child: Material(
-            color: const Color(0xFF141517),
-            child: InkWell(
-              onTap: onTap,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  NasaImage(url: image, fit: BoxFit.cover),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0x00000000),
-                          Color(0x66000000),
-                          Color(0xF2000000),
-                        ],
-                        stops: [0.35, 0.62, 1],
+      excludeSemantics: true,
+      label: '${widget.title}. $note',
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1,
+        duration: duration,
+        curve: Curves.easeOut,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: SizedBox(
+            width: 152,
+            child: Material(
+              color: const Color(0xFF1A1A1A),
+              child: InkWell(
+                onTap: widget.onTap,
+                onTapDown: (_) => _setPressed(true),
+                onTapUp: (_) => _setPressed(false),
+                onTapCancel: () => _setPressed(false),
+                splashColor: accent.withValues(alpha: 0.12),
+                focusColor: accent.withValues(alpha: 0.16),
+                highlightColor: Colors.transparent,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AnimatedContainer(
+                        duration: duration,
+                        curve: Curves.easeOut,
+                        width: 60,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(
+                            alpha: _pressed ? 0.16 : 0.07,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: _pressed
+                                ? accent.withValues(alpha: 0.6)
+                                : Colors.transparent,
+                          ),
+                        ),
+                        child: Center(
+                          child: AnimatedScale(
+                            scale: _pressed ? 1.12 : 1,
+                            duration: duration,
+                            curve: Curves.easeOut,
+                            child: Icon(
+                              widget.icon,
+                              size: 30,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      const SizedBox(height: 14),
+                      Text(
+                        widget.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          note ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: _subtle,
-                          ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        note,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: _subtle,
+                          fontSize: 12,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -870,7 +916,7 @@ class _PassportPlanet extends StatelessWidget {
                             border: Border.all(
                               color: visited
                                   ? AppColors.secondary
-                                  : Colors.white24,
+                                  : Colors.white54,
                               width: visited ? 2 : 1,
                             ),
                             image: texture.isEmpty

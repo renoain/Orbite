@@ -1,3 +1,64 @@
+## [2026-12-12] - UI - MEDIUM
+
+### Summary
+- Mengembalikan semua aset gambar dan tekstur ke aset lokal, menghapus integrasi Cloudinary, memperpanjang deskripsi planet/layer, memperbaiki kontras tema, dan merapikan halaman Login serta menambah Register.
+
+### Files Added
+- `lib/features/auth/presentation/pages/register_page.dart`
+- `docs/adr/007-aset-lokal-tanpa-cloudinary.md`
+
+### Files Modified
+- `lib/features/solar_system/res/assets/textures.dart`, `lib/features/onboarding/presentation/pages/onboarding_page.dart`, `lib/features/solar_system/presentation/pages/solar_system_page.dart` - path aset lokal
+- `pubspec.yaml` - bundel `assets/images/interior/` dan `assets/images/surface/`
+- `api/database/seeders/PlanetSeeder.php`, `api/database/seeders/InteriorLayerSeeder.php` - path lokal dan deskripsi panjang
+- `assets/mock/layers.json` - deskripsi lapisan 3-5 kalimat per lapisan
+- `lib/core/theme/app_theme.dart` - kontras teks, border, tombol, hover/focus, input
+- `lib/features/auth/presentation/pages/login_page.dart`, `lib/app.dart` - Login baru dan rute `/register`
+- `lib/features/interior/...`, `lib/features/planet_focus/...`, `lib/features/eclipse/...`, `lib/features/seasons/...`, `lib/features/moon_phases/...`, `lib/core/widgets/floating_nav_bar.dart` - perbaikan kontras teks/border
+- `docs/api-contract.md`, `docs/architecture.md`, `docs/database-schema.md`, `docs/setup-guide.md`, `docs/roadmap.md`, `docs/design-systems.md`, `docs/navigation-flow.md`
+
+### Files Removed
+- `api/app/Services/CloudinaryService.php`, `api/app/Console/Commands/CloudinaryUpload.php`, `api/app/Support/ImageUrl.php`, `api/config/orbite.php`
+
+### Impact
+- Tidak ada lagi URL atau kredensial Cloudinary di kode maupun `api/.env`.
+- `image_url` dan `texture_url` kini berisi path `assets/...`; Flutter memakai `Image.asset` dan `TextureLoader`.
+- Tombol utama memakai aksen oranye dengan teks hitam agar kontras di latar gelap.
+- Login dan Register memakai panel solid, label jelas, dan tautan antarhalaman.
+
+### Verification
+- `flutter analyze`: tidak ada issue
+- `flutter test`: 19 tes lulus
+- `php artisan db:seed --class=PlanetSeeder` dan `InteriorLayerSeeder`: berhasil
+- `php artisan tinker`: `image_url` planet berisi `assets/textures/...`
+- `php -l` kedua seeder: tidak ada error sintaks
+- `assets/mock/layers.json`: JSON valid
+
+---
+
+## [2026-12-12] - UI - MEDIUM
+
+### Summary
+- Menambahkan gambar irisan interior per planet dan memakainya di `PlanetFocusPage` sebagai pengganti tekstur permukaan.
+
+### Files Added
+- `assets/images/interior/{mercury,venus,earth,mars,jupiter,saturn,uranus,neptune}_internal.png`
+
+### Files Modified
+- `lib/features/planet_focus/presentation/pages/planet_focus_page.dart` — render irisan interior, target sentuh titik lapisan 44 px
+- `pubspec.yaml` — daftar 8 PNG irisan interior
+- `docs/assets-inventory.md`, `docs/content-source.md`
+
+### Impact
+- Setiap halaman lapisan menampilkan irisan planet yang sama; teks menjelaskan lapisan yang sedang dipilih.
+- Lisensi aset GitHub belum dinyatakan di repo; lihat `docs/content-source.md`.
+
+### Verification
+- `flutter analyze`
+- `flutter test`
+
+---
+
 ## [2026-12-10] - INFRA - MEDIUM
 
 ### Summary

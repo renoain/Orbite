@@ -1,13 +1,24 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:orbite/core/widgets/nasa_image.dart';
+import 'package:orbite/core/theme/app_theme.dart';
+import 'package:orbite/features/planet_focus/presentation/widgets/planet_cross_section.dart';
+
+typedef PlanetLayerDataLoader = Future<Map<String, dynamic>> Function();
 
 class PlanetFocusPage extends StatefulWidget {
   final String planetName;
+  final String? planetId;
+  final PlanetLayerDataLoader? loadLayerData;
 
-  const PlanetFocusPage({super.key, required this.planetName});
+  const PlanetFocusPage({
+    super.key,
+    required this.planetName,
+    this.planetId,
+    this.loadLayerData,
+  });
 
   @override
   State<PlanetFocusPage> createState() => _PlanetFocusPageState();
@@ -36,23 +47,33 @@ class _PlanetFocusPageState extends State<PlanetFocusPage> {
     'neptune': 'Neptunus',
   };
 
+  static const _interiorAssets = {
+    'mercury': 'assets/images/interior/mercury_internal.png',
+    'venus': 'assets/images/interior/venus_internal.png',
+    'earth': 'assets/images/interior/earth_internal.png',
+    'mars': 'assets/images/interior/mars_internal.png',
+    'jupiter': 'assets/images/interior/jupiter_internal.png',
+    'saturn': 'assets/images/interior/saturn_internal.png',
+    'uranus': 'assets/images/interior/uranus_internal.png',
+    'neptune': 'assets/images/interior/neptune_internal.png',
+  };
+
   late int _planetIndex;
-  late final PageController _pageController;
-  int _currentLayer = 0;
-  bool _isSwitching = false;
-  bool _isScrolling = false;
+  int _selectedIndex = 0;
   bool _loading = true;
   String? _error;
-  List<Map<String, dynamic>> _layers = [];
+  List<PlanetLayerInfo> _layers = const [];
+  String _crossSectionAsset = 'assets/images/interior/earth_internal.png';
 
   @override
   void initState() {
     super.initState();
-    _planetIndex = _planetIds.indexOf(_idFromName(widget.planetName));
+    final requestedId = widget.planetId;
+    _planetIndex = _planetIds.indexOf(
+      requestedId ?? _idFromName(widget.planetName),
+    );
     if (_planetIndex < 0) _planetIndex = 2;
-    _pageController = PageController();
-    _pageController.addListener(_onScroll);
-    _loadLayers();
+    unawaited(_loadLayers());
   }
 
   String _idFromName(String name) {
@@ -68,104 +89,119 @@ class _PlanetFocusPageState extends State<PlanetFocusPage> {
     return 'earth';
   }
 
+  String get _planetId => _planetIds[_planetIndex];
+  String get _planetName => _planetNames[_planetId] ?? _planetId;
+
+  PlanetLayerInfo get _selectedLayer {
+    final index = _selectedIndex < _layers.length
+        ? _selectedIndex
+        : _layers.length - 1;
+    return _layers[index];
+  }
+
+  Future<Map<String, dynamic>> _loadLayerDataFromBundle() async {
+    final jsonString = await rootBundle.loadString('assets/mock/layers.json');
+    return json.decode(jsonString) as Map<String, dynamic>;
+  }
+
   Future<void> _loadLayers() async {
     setState(() {
       _loading = true;
       _error = null;
     });
+    final planetId = _planetId;
     try {
-      final jsonString = await rootBundle.loadString('assets/mock/layers.json');
-      final data = json.decode(jsonString) as Map<String, dynamic>;
-      final planetData =
-          data[_planetIds[_planetIndex]] as Map<String, dynamic>?;
-      final layers = (planetData?['layers'] as List<dynamic>?) ?? [];
+      final loader = widget.loadLayerData ?? _loadLayerDataFromBundle;
+      final data = await loader();
+      final planetData = data[planetId] as Map<String, dynamic>?;
+      final planetFact = planetData?['fun_fact'] as String?;
+      final rawLayers =
+          (planetData?['layers'] as List<dynamic>?) ?? const <dynamic>[];
+      final layers = <PlanetLayerInfo>[
+        for (final item in rawLayers)
+          if (item is Map<String, dynamic>)
+            PlanetLayerInfo.fromJson(item, planetFunFact: planetFact),
+      ];
+      if (!mounted) return;
       setState(() {
-        _layers = layers.cast<Map<String, dynamic>>();
+        _layers = layers;
+        _selectedIndex = 0;
+        _crossSectionAsset =
+            (planetData?['cross_section_image'] as String?) ??
+            _interiorAssets[planetId] ??
+            _interiorAssets['earth']!;
         _loading = false;
       });
-    } catch (e) {
+    } catch (error) {
+      debugPrint('Gagal memuat lapisan $planetId: $error');
+      if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = 'Data lapisan gagal dimuat.';
         _loading = false;
       });
     }
-  }
-
-  void _onScroll() {
-    if (!_isScrolling) {
-      setState(() => _isScrolling = true);
-    }
-    Future.delayed(const Duration(milliseconds: 200), () {
-      if (mounted) setState(() => _isScrolling = false);
-    });
-  }
-
-  String get _planetId => _planetIds[_planetIndex];
-  String get _planetName => _planetNames[_planetId] ?? _planetId;
-
-  int get _layerCount => _layers.isEmpty ? 1 : _layers.length;
-
-  void _goToLayer(int index) {
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
-    );
   }
 
   Future<void> _switchPlanet(int delta) async {
+    if (_loading) return;
     final newIndex = _planetIndex + delta;
     if (newIndex < 0 || newIndex >= _planetIds.length) return;
-    setState(() => _isSwitching = true);
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
     setState(() {
       _planetIndex = newIndex;
-      _isSwitching = false;
-      _currentLayer = 0;
+      _selectedIndex = 0;
     });
     await _loadLayers();
-    if (_currentLayer >= _layerCount) {
-      _goToLayer(_layerCount - 1);
+  }
+
+  void _selectLayer(int index) {
+    if (index < 0 || index >= _layers.length) return;
+    if (index == _selectedIndex) return;
+    setState(() => _selectedIndex = index);
+  }
+
+  void _stepLayer(int delta) {
+    if (_layers.isEmpty) return;
+    final next = _selectedIndex + delta;
+    if (next < 0 || next >= _layers.length) return;
+    _selectLayer(next);
+  }
+
+  void _openLayerSheet(PlanetLayerInfo layer) {
+    final index = _layers.indexWhere((item) => item.id == layer.id);
+    if (index >= 0 && index != _selectedIndex) {
+      setState(() => _selectedIndex = index);
+    }
+    unawaited(
+      showLayerDetailSheet(
+        context: context,
+        layer: layer,
+        planetName: _planetName,
+      ),
+    );
+  }
+
+  void _onHorizontalDrag(DragEndDetails details) {
+    final velocity = details.primaryVelocity;
+    if (velocity == null) return;
+    if (velocity < -200) {
+      unawaited(_switchPlanet(1));
+    } else if (velocity > 200) {
+      unawaited(_switchPlanet(-1));
     }
   }
 
-  @override
-  void dispose() {
-    _pageController.removeListener(_onScroll);
-    _pageController.dispose();
-    super.dispose();
+  void _onVerticalDrag(DragEndDetails details) {
+    final velocity = details.primaryVelocity;
+    if (velocity == null) return;
+    if (velocity < -200) {
+      _stepLayer(1);
+    } else if (velocity > 200) {
+      _stepLayer(-1);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-    if (_error != null) {
-      return Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(title: Text(_planetName)),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, color: Colors.white54, size: 48),
-              const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.white70)),
-              const SizedBox(height: 16),
-              OutlinedButton(
-                onPressed: _loadLayers,
-                child: const Text('Coba Lagi'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
@@ -173,189 +209,400 @@ class _PlanetFocusPageState extends State<PlanetFocusPage> {
         actions: [
           IconButton(
             tooltip: 'Planet sebelumnya',
-            onPressed: _planetIndex > 0 ? () => _switchPlanet(-1) : null,
+            onPressed: !_loading && _planetIndex > 0
+                ? () => unawaited(_switchPlanet(-1))
+                : null,
             icon: const Icon(Icons.chevron_left),
           ),
           IconButton(
             tooltip: 'Planet berikutnya',
-            onPressed: _planetIndex < _planetIds.length - 1
-                ? () => _switchPlanet(1)
+            onPressed: !_loading && _planetIndex < _planetIds.length - 1
+                ? () => unawaited(_switchPlanet(1))
                 : null,
             icon: const Icon(Icons.chevron_right),
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          PageView.builder(
-            controller: _pageController,
-            scrollDirection: Axis.vertical,
-            itemCount: _layerCount,
-            onPageChanged: (i) => setState(() => _currentLayer = i),
-            itemBuilder: (context, index) {
-              final layer = index < _layers.length
-                  ? _layers[index]
-                  : <String, dynamic>{};
-              final title = layer['name'] as String? ?? 'Layer';
-              final desc = layer['description'] as String? ?? '';
-              final url = layer['image_url'] as String? ?? '';
-              return GestureDetector(
-                onHorizontalDragEnd: (details) {
-                  if (details.primaryVelocity == null) return;
-                  if (details.primaryVelocity! < -200) {
-                    _switchPlanet(1);
-                  } else if (details.primaryVelocity! > 200) {
-                    _switchPlanet(-1);
-                  }
-                },
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (url.isNotEmpty)
-                      NasaImage(
-                        url: url,
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: double.infinity,
-                      )
-                    else
-                      Container(color: Colors.grey[800]),
-                    Container(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Colors.black87],
-                          stops: [0.5, 1.0],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 24,
-                      right: 80,
-                      bottom: 32,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            desc,
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 14,
-                              height: 1.4,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Swipe kiri/kanan untuk ganti planet',
-                            style: TextStyle(
-                              color: Colors.white38,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-          Positioned(
-            right: 12,
-            top: 80,
-            bottom: 80,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(_layerCount, (i) {
-                final isActive = i == _currentLayer;
-                return Semantics(
-                  button: true,
-                  label: 'Lapisan ${i + 1}',
-                  selected: isActive,
-                  child: GestureDetector(
-                    onTap: () => _goToLayer(i),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 6),
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isActive
-                            ? Theme.of(context).colorScheme.secondary
-                            : Colors.white24,
-                        border: Border.all(
-                          color: isActive
-                              ? Theme.of(context).colorScheme.secondary
-                              : Colors.white38,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            bottom: 100,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+      body: _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_loading) {
+      return _LoadingState(planetName: _planetName);
+    }
+    if (_error != null) {
+      return _FocusStateMessage(
+        icon: Icons.cloud_off,
+        title: 'Data lapisan tidak bisa dimuat',
+        message: 'Periksa koneksi atau coba lagi.',
+        actionLabel: 'Coba Lagi',
+        onAction: _loadLayers,
+      );
+    }
+    if (_layers.isEmpty) {
+      return _FocusStateMessage(
+        icon: Icons.layers_clear,
+        title: 'Belum ada data lapisan',
+        message: 'Data interior $_planetName belum tersedia.',
+        actionLabel: 'Muat Ulang',
+        onAction: _loadLayers,
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 760;
+        final imageArea = _buildImageArea();
+        final infoPanel = _buildInfoPanel(context, _selectedLayer);
+
+        if (isWide) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.rocket_launch, color: Colors.white, size: 32),
-                AnimatedOpacity(
-                  opacity: _isScrolling ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 100),
-                  child: Container(
-                    width: 8,
-                    height: 16,
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.orange, Colors.red],
-                      ),
-                    ),
-                  ),
-                ),
+                Expanded(child: imageArea),
+                const SizedBox(width: 24),
+                SizedBox(width: 360, child: infoPanel),
               ],
             ),
-          ),
-          if (_isSwitching)
-            Positioned.fill(
-              child: Container(
-                color: Colors.black.withValues(alpha: 0.6),
-                alignment: Alignment.center,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0.6, end: 1.2),
-                  duration: const Duration(milliseconds: 500),
-                  builder: (context, scale, child) {
-                    return Transform.scale(
-                      scale: scale,
-                      child: const Text(
-                        'Warp...',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    );
-                  },
+          );
+        }
+
+        return Column(
+          children: [
+            Expanded(child: imageArea),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: constraints.maxHeight * 0.46,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: infoPanel,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildImageArea() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: 560,
+                  maxHeight: 560,
+                ),
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragEnd: _onHorizontalDrag,
+                    onVerticalDragEnd: _onVerticalDrag,
+                    child: PlanetCrossSection(
+                      imageAsset: _crossSectionAsset,
+                      layers: _layers,
+                      selectedLayerId: _selectedLayer.id,
+                      onLayerTap: _openLayerSheet,
+                      semanticLabel: 'Irisan struktur dalam $_planetName',
+                    ),
+                  ),
                 ),
               ),
             ),
+          ),
+          const SizedBox(width: 4),
+          SizedBox(
+            width: 44,
+            child: _LayerRail(
+              layers: _layers,
+              selectedIndex: _selectedIndex,
+              onSelected: _selectLayer,
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildInfoPanel(BuildContext context, PlanetLayerInfo layer) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Struktur dalam',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: Colors.white60,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              layer.name,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              layer.description,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: Colors.white70,
+                height: 1.5,
+              ),
+            ),
+            if (layer.temperature != null ||
+                layer.depth != null ||
+                layer.composition != null) ...[
+              const SizedBox(height: 12),
+              if (layer.temperature != null)
+                _LayerMetaLine(
+                  icon: Icons.thermostat,
+                  label: 'Suhu',
+                  value: layer.temperature!,
+                ),
+              if (layer.depth != null)
+                _LayerMetaLine(
+                  icon: Icons.vertical_align_bottom,
+                  label: 'Kedalaman',
+                  value: layer.depth!,
+                ),
+              if (layer.composition != null)
+                _LayerMetaLine(
+                  icon: Icons.science_outlined,
+                  label: 'Komposisi',
+                  value: layer.composition!,
+                ),
+            ],
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _openLayerSheet(layer),
+                icon: const Icon(Icons.open_in_full, size: 18),
+                label: Text('Detail lapisan ${layer.name}'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Ketuk titik pada gambar untuk detail. Geser atas/bawah untuk pindah lapisan, kiri/kanan untuk ganti planet.',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: Colors.white60,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LayerRail extends StatelessWidget {
+  const _LayerRail({
+    required this.layers,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final List<PlanetLayerInfo> layers;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: 44,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                top: 16,
+                bottom: 16,
+                child: Container(width: 2, color: Colors.white12),
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < layers.length; i++)
+                    Semantics(
+                      button: true,
+                      selected: i == selectedIndex,
+                      label: 'Lapisan ${layers[i].name}',
+                      child: IconButton(
+                        tooltip: layers[i].name,
+                        onPressed: () => onSelected(i),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 44,
+                          height: 44,
+                        ),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          hoverColor: Colors.white.withValues(alpha: 0.08),
+                          focusColor: Colors.white.withValues(alpha: 0.2),
+                        ),
+                        icon: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: i == selectedIndex ? 14 : 10,
+                          height: i == selectedIndex ? 14 : 10,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: i == selectedIndex
+                                ? AppColors.secondary
+                                : Colors.white54,
+                            border: Border.all(
+                              color: i == selectedIndex
+                                  ? Colors.white
+                                  : Colors.white70,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LayerMetaLine extends StatelessWidget {
+  const _LayerMetaLine({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: Colors.white70),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 86,
+            child: Text(
+              label,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadingState extends StatelessWidget {
+  const _LoadingState({required this.planetName});
+
+  final String planetName;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: 16),
+          Text(
+            'Memuat lapisan $planetName...',
+            style: const TextStyle(color: Colors.white70),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FocusStateMessage extends StatelessWidget {
+  const _FocusStateMessage({
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: Colors.white54, size: 48),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: Colors.white70,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
+            ],
+          ),
+        ),
       ),
     );
   }

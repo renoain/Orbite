@@ -15,8 +15,9 @@
 
 ## 3. Komponen
 
-- **Tombol Utama**: Tinggi 48dp, radius 12dp, warna primary.
-- **Card Planet**: Radius 16dp, shadow halus, padding 16dp.
+- **Tombol Utama**: Tinggi 48dp, radius 12dp, latar `secondary` (#F5A623) dengan teks hitam agar kontras di latar gelap.
+- **Tombol Sekunder**: Outline dengan border `#6E6E6E` dan teks putih.
+- **Card Planet**: Radius 16dp, border tipis, padding 16dp.
 - **Hotspot Interior**: Lingkaran 32dp, warna secondary, animasi pulse.
 
 ## 4. Prinsip Ergonomi (PDF hal 10)

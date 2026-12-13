@@ -3,7 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';import 'package:flutter_gl/flutter_gl.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_gl/flutter_gl.dart';
 import 'package:orbite/features/solar_system/domain/entities/config_options.dart';
 import 'package:orbite/features/solar_system/res/assets/textures.dart';
 import 'package:three_dart/three_dart.dart' as three;
@@ -343,13 +344,17 @@ class _MoonPhasesPageState extends State<MoonPhasesPage>
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        const Icon(Icons.error_outline,
-                                            color: Colors.red, size: 48),
+                                        const Icon(
+                                          Icons.error_outline,
+                                          color: Colors.red,
+                                          size: 48,
+                                        ),
                                         const SizedBox(height: 12),
                                         Text(
                                           _errorMessage ?? 'Gagal memuat',
                                           style: const TextStyle(
-                                              color: Colors.white),
+                                            color: Colors.white,
+                                          ),
                                           textAlign: TextAlign.center,
                                         ),
                                         const SizedBox(height: 16),
@@ -449,8 +454,13 @@ class _MoonPhasesPageState extends State<MoonPhasesPage>
                 ),
                 const SizedBox(height: 8),
                 TextButton(
-                  onPressed: () => setState(() => _showExplanation = !_showExplanation),
-                  child: Text(_showExplanation ? 'Sembunyikan penjelasan' : 'Tampilkan penjelasan'),
+                  onPressed: () =>
+                      setState(() => _showExplanation = !_showExplanation),
+                  child: Text(
+                    _showExplanation
+                        ? 'Sembunyikan penjelasan'
+                        : 'Tampilkan penjelasan',
+                  ),
                 ),
                 if (_showExplanation)
                   const Padding(
@@ -463,7 +473,7 @@ class _MoonPhasesPageState extends State<MoonPhasesPage>
                   ),
                 const Text(
                   'Drag untuk memutar kamera, scroll untuk zoom.',
-                  style: TextStyle(color: Colors.white38, fontSize: 11),
+                  style: TextStyle(color: Colors.white60, fontSize: 11),
                 ),
               ],
             ),

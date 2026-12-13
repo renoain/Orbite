@@ -74,6 +74,7 @@ class PlanetController extends Controller
             'orbital_period_days' => $planet->orbital_period_days,
             'moons' => $planet->moons,
             'gravity' => $planet->gravity,
+            'mean_temperature_c' => $planet->mean_temperature_c,
         ];
     }
 }

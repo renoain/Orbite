@@ -173,7 +173,7 @@ class _PlanetListPageState extends State<PlanetListPage> {
                                 desc: planet.description,
                                 onTap: () => Navigator.pushNamed(
                                   context,
-                                  '/focus',
+                                  '/planet-focus',
                                   arguments: planet.displayName,
                                 ),
                               );
@@ -205,39 +205,52 @@ class _PlanetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = math.min(
-          constraints.maxWidth,
-          constraints.maxHeight * 0.78,
-        );
-        return Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            RotatingPlanet3D(texturePath: texture, size: size),
-            const SizedBox(height: 8),
-            Text(
-              name,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              desc,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.white54,
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        );
-      },
+    return Semantics(
+      button: true,
+      label: '$name. $desc',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final size = math.min(
+                constraints.maxWidth,
+                constraints.maxHeight * 0.78,
+              );
+              return Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IgnorePointer(
+                    child: RotatingPlanet3D(texturePath: texture, size: size),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    name,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    desc,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Colors.white54,
+                    ),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }

@@ -154,6 +154,6 @@ Lapisan jaringan disiapkan sebelum penyambungan UI. `PlanetListPage` dan `Planet
   - `data/repositories/planet_repository_impl.dart` — implementasi repository.
 - `lib/app/di.dart` — `AppDependencies` (DI manual) menyediakan `ApiClient`, repository, dan use case.
 
-Catatan model data: API kini mengembalikan `name_id`, `distance`, `diameter_km`, `day_length_hours`, `orbital_period_days`, `moons`, `gravity`, dan `texture_url` (lihat ADR 004). `image_url` berisi URL Cloudinary penuh; `texture_url` dipakai untuk scene 3D saat dev.
+Catatan model data: API kini mengembalikan `name_id`, `distance`, `diameter_km`, `day_length_hours`, `orbital_period_days`, `moons`, `gravity`, dan `texture_url` (lihat ADR 004 dan ADR 007). `image_url` dan `texture_url` berisi path aset lokal; Flutter memakai `Image.asset` untuk gambar 2D dan `TextureLoader` untuk scene 3D.
 
-Upload gambar ditangani backend lewat `App\Services\CloudinaryService` (signed upload) dan command `cloudinary:upload`; kredensial hanya ada di `api/.env`, tidak di Flutter (lihat ADR 006).
+Tidak ada layanan gambar eksternal. Semua aset planet, interior, dan tekstur dibundel dari folder `assets/` (lihat ADR 007).

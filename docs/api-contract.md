@@ -31,7 +31,7 @@
 }
 ```
 
-`image_url` berisi URL cloud penuh di produksi; saat dev berisi path aset lokal. `texture_url` khusus untuk tekstur scene 3D (dev).
+`image_url` dan `texture_url` berisi path aset lokal (contoh `assets/textures/earth.jpg`). Flutter membacanya dengan `Image.asset` dan `TextureLoader` untuk scene 3D.
 
 ## 2. `GET /planets/{id}`
 
@@ -75,9 +75,9 @@
       "layer_name": "Crust",
       "depth_km": "0-70",
       "temperature_c": "-20 to 50",
-      "composition": "Earth's crust varies from 5-70km thick...",
-      "description": "Earth's crust varies from 5-70km thick...",
-      "image_url": "assets/images/earth_crust.webp",
+      "composition": "Silikat",
+      "description": "Kerak Bumi adalah lapisan padat terluar dengan ketebalan 5 sampai 70 km. Kerak samudra lebih tipis dan padat, sedangkan kerak benua lebih tebal dan ringan. Lempeng-lempeng kerak bergerak di atas mantel dan menghasilkan gempa, gunung berapi, serta pegunungan. Kerak inilah tempat semua kehidupan darat dan laut berkembang.",
+      "image_url": "assets/images/earth_crust.jpg",
       "fun_fact": "Earth's crust is the outermost solid shell of our planet."
     }
   ]

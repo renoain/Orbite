@@ -1,7 +1,7 @@
 # Alur Navigasi
 
 1. **Onboarding** (3 slide) → Tombol "Mulai" → Login.
-2. **Login** (dummy dulu) → Tombol "Masuk" → Home.
+2. **Login/Register** (dummy dulu) → Tombol "Masuk" atau "Daftar" → Home.
 3. **Home** (Tata Surya 3D) → Klik Planet → Detail Planet.
 4. **Home → Jelajahi → Musim Bumi** → `/seasons` (orbit, kemiringan, timeline musim).
 5. **Home → Jelajahi → Gerhana 3D** → `/eclipse` (fase Bulan, bayangan, status gerhana).

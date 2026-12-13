@@ -140,7 +140,10 @@ class _QuizPageState extends State<QuizPage> {
                   const SizedBox(height: 8),
                   Text(_error!, style: const TextStyle(color: Colors.white70)),
                   const SizedBox(height: 12),
-                  OutlinedButton(onPressed: _load, child: const Text('Coba Lagi')),
+                  OutlinedButton(
+                    onPressed: _load,
+                    child: const Text('Coba Lagi'),
+                  ),
                 ],
               ),
             )
@@ -214,7 +217,7 @@ class _QuestionView extends StatelessWidget {
           const SizedBox(height: 20),
           ...List.generate(choices.length, (i) {
             Color bg = Colors.grey[800]!;
-            Color border = Colors.white24;
+            Color border = Colors.white54;
             if (answered) {
               if (i == correct) {
                 bg = Colors.green.withValues(alpha: 0.25);
@@ -248,9 +251,7 @@ class _QuestionView extends StatelessWidget {
           if (answered)
             ElevatedButton(
               onPressed: onNext,
-              child: Text(
-                index + 1 >= total ? 'Lihat Skor' : 'Lanjut',
-              ),
+              child: Text(index + 1 >= total ? 'Lihat Skor' : 'Lanjut'),
             ),
         ],
       ),

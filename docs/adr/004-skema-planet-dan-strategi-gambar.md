@@ -1,5 +1,7 @@
 # ADR 004: Skema Data Planet dan Strategi Gambar (Cloud Storage)
 
+> Status gambar diperbarui: semua aset kembali lokal tanpa Cloudinary. Lihat ADR 007.
+
 ## Konteks
 
 - UI Flutter membutuhkan data teknis per planet: `distance`, `diameter`, `dayLength`, `orbitalPeriod`, `moons`, `gravity`, dan `texture` (lihat `assets/mock/planets.json` dan `planet_compare_page.dart`).

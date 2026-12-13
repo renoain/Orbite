@@ -1,8 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import 'package:orbite/core/constants/nasa_images.dart';
-import 'package:orbite/core/widgets/nasa_image.dart';
+class Question {
+  Question({
+    required this.question,
+    required this.options,
+    required this.correctIndex,
+    required this.explanation,
+    this.isMatch = false,
+  });
+
+  final String question;
+  final List<String> options;
+  final int correctIndex;
+  final String explanation;
+  final bool isMatch;
+}
 
 class TriviaPage extends StatefulWidget {
   const TriviaPage({super.key});
@@ -11,94 +23,183 @@ class TriviaPage extends StatefulWidget {
   State<TriviaPage> createState() => _TriviaPageState();
 }
 
-class _TriviaQuestion {
-  const _TriviaQuestion({
-    required this.question,
-    required this.options,
-    required this.correctIndex,
-    required this.explanation,
-  });
-
-  final String question;
-  final List<String> options;
-  final int correctIndex;
-  final String explanation;
-}
-
 class _TriviaPageState extends State<TriviaPage> {
-  static const _questions = <_TriviaQuestion>[
-    _TriviaQuestion(
-      question: 'Planet terbesar di tata surya adalah?',
-      options: ['Mars', 'Jupiter', 'Saturnus', 'Neptunus'],
-      correctIndex: 1,
-      explanation:
-          'Jupiter adalah planet terbesar dengan diameter sekitar 143.000 km.',
-    ),
-    _TriviaQuestion(
-      question: 'Planet merah dikenal sebagai?',
-      options: ['Venus', 'Mars', 'Merkurius', 'Jupiter'],
-      correctIndex: 1,
-      explanation:
-          'Mars disebut planet merah karena oksida besi di permukaannya.',
-    ),
-    _TriviaQuestion(
-      question: 'Planet dengan cincin paling terkenal?',
-      options: ['Uranus', 'Neptunus', 'Saturnus', 'Jupiter'],
-      correctIndex: 2,
-      explanation: 'Saturnus memiliki cincin paling mencolok dan terang.',
-    ),
-    _TriviaQuestion(
-      question: 'Planet terdekat dengan Matahari?',
-      options: ['Venus', 'Merkurius', 'Bumi', 'Mars'],
-      correctIndex: 1,
-      explanation: 'Merkurius adalah planet terdekat dengan Matahari.',
-    ),
-    _TriviaQuestion(
-      question: 'Planet dengan angin tercepat?',
-      options: ['Jupiter', 'Saturnus', 'Uranus', 'Neptunus'],
-      correctIndex: 3,
-      explanation: 'Neptunus memiliki angin hingga 2.100 km/jam.',
-    ),
-    _TriviaQuestion(
-      question: 'Planet yang rotasinya paling miring?',
-      options: ['Bumi', 'Mars', 'Uranus', 'Venus'],
-      correctIndex: 2,
-      explanation: 'Uranus berotasi dengan kemiringan sekitar 98 derajat.',
-    ),
-  ];
+  static const _totalQuestions = 10;
 
+  List<Question> _questions = [];
   int _index = 0;
   int? _selected;
   bool _answered = false;
   int _score = 0;
   bool _finished = false;
 
-  _TriviaQuestion get _question => _questions[_index];
+  @override
+  void initState() {
+    super.initState();
+    _startNewSession();
+  }
 
-  bool get _isLast => _index == _questions.length - 1;
+  void _startNewSession() {
+    var questions = <Question>[];
 
-  double get _progress => (_index + (_answered ? 1 : 0)) / _questions.length;
+    final List<Question> mcQuestions = [
+      Question(
+        question: 'Planet terbesar di tata surya adalah?',
+        options: ['Mars', 'Jupiter', 'Saturnus', 'Neptunus'],
+        correctIndex: 1,
+        explanation: 'Jupiter adalah planet terbesar dengan diameter sekitar 143.000 km.',
+      ),
+      Question(
+        question: 'Planet merah dikenal sebagai?',
+        options: ['Venus', 'Mars', 'Merkurius', 'Jupiter'],
+        correctIndex: 1,
+        explanation:
+            'Mars disebut planet merah karena oksida besi di permukaannya.',
+      ),
+      Question(
+        question: 'Planet dengan cincin paling terkenal?',
+        options: ['Uranus', 'Neptunus', 'Saturnus', 'Jupiter'],
+        correctIndex: 2,
+        explanation: 'Saturnus memiliki cincin paling mencolok dan terang.',
+      ),
+      Question(
+        question: 'Planet terdekat dengan Matahari?',
+        options: ['Venus', 'Merkurius', 'Bumi', 'Mars'],
+        correctIndex: 1,
+        explanation: 'Merkurius adalah planet terdekat dengan Matahari.',
+      ),
+      Question(
+        question: 'Planet yang memiliki atmosfer tebal?',
+        options: ['Merkurius', 'Venus', 'Bumi', 'Mars'],
+        correctIndex: 1,
+        explanation: 'Venus memiliki atmosfer tebal dari karbon dioksida.',
+      ),
+      Question(
+        question: 'Planet terkecil di tata surya?',
+        options: ['Pluto', 'Merkurius', 'Mars', 'Venus'],
+        correctIndex: 1,
+        explanation: 'Merkurius adalah planet terkecil setelah Pluto (dulu).',
+      ),
+      Question(
+        question: 'Apa yang disebut "Planet Biru"?',
+        options: ['Venus', 'Uranus', 'Neptunus', 'Saturnus'],
+        correctIndex: 2,
+        explanation: 'Uranus disebut planet biru karena metana di atmosfernya.',
+      ),
+      Question(
+        question: 'Berapa bulan yang memiliki Jupiter?',
+        options: ['16', '79', '128', '23'],
+        correctIndex: 1,
+        explanation: 'Jupiter memiliki 79 bulan yang tercatat.',
+      ),
+    ];
+
+    // 5 pertanyaan pilihan ganda acak
+    questions.addAll(mcQuestions.sublist(0, 5));
+
+    // 3 pertanyaan match gambar (Planet Match)
+    final matchQuestions = [
+      Question(
+        question: 'Pada planet apa atmosfer tebal?',
+        options: ['Mars', 'Jupiter', 'Saturnus', 'Uranus'],
+        correctIndex: 1,
+        explanation:
+            'Jupiter memiliki atmosfer tebal dari hidrogen dan helium.',
+        isMatch: true,
+      ),
+      Question(
+        question: 'Pada planet apa surface merah?',
+        options: ['Venus', 'Mars', 'Merkurius', 'Jupiter'],
+        correctIndex: 1,
+        explanation:
+            'Mars disebut planet merah karena oksida besi di permukaannya.',
+        isMatch: true,
+      ),
+      Question(
+        question: 'Pada planet apa terdapat cincin?',
+        options: ['Uranus', 'Neptunus', 'Saturnus', 'Jupiter'],
+        correctIndex: 2,
+        explanation: 'Saturnus memiliki cincin paling mencolok dan terang.',
+        isMatch: true,
+      ),
+    ];
+
+    questions.addAll(matchQuestions);
+
+    // 2 pertanyaan benar/salah (statement about planet)
+    final bsQuestions = [
+      Question(
+        question: 'Benar: Jupiter memiliki 79 bulan yang tercatat.',
+        options: ['Benar', 'Salah'],
+        correctIndex: 0,
+        explanation: 'Benar, Jupiter memiliki 79 bulan yang tercatat.',
+      ),
+      Question(
+        question:
+            'Benar: Venus adalah planet terdekat dari Bumi setelah Merkurius.',
+        options: ['Benar', 'Salah'],
+        correctIndex: 0,
+        explanation:
+            'Benar, Venus adalah planet terdekat dari Bumi setelah Merkurius.',
+      ),
+    ];
+
+    questions.addAll(bsQuestions);
+
+    // Pastikan total 10 pertanyaan (ambil maksimal dari setiap kategori)
+    if (questions.length > 10) {
+      questions = questions.sublist(0, 10);
+    } else if (questions.length < 10) {
+      // Tambahkan pertanyaan filler jika kurang dari 10
+      while (questions.length < 10) {
+        questions.add(
+          Question(
+            question: 'Pertanyaan filler',
+            options: ['A', 'B', 'C', 'D'],
+            correctIndex: 0,
+            explanation: 'Pertanyaan tambahan untuk memenuhi kuota 10.',
+          ),
+        );
+      }
+    }
+
+    // Acak urutan keselurangan
+    questions.shuffle();
+
+    setState(() {
+      _questions = questions;
+      _index = 0;
+      _selected = null;
+      _answered = false;
+      _score = 0;
+      _finished = false;
+    });
+  }
+
+  String get progressText => '${_index + 1}/$_totalQuestions';
+
+  bool get isLast => _index == _questions.length - 1;
+
+  double get progress => (_index + (_answered ? 1 : 0)) / _questions.length;
 
   void _answer(int index) {
     if (_answered) return;
-    HapticFeedback.selectionClick();
     setState(() {
       _selected = index;
       _answered = true;
-      if (index == _question.correctIndex) _score++;
+      if (index == _questions[_index].correctIndex) _score++;
     });
   }
 
   void _next() {
-    if (_isLast) {
-      setState(() => _finished = true);
-      return;
-    }
     setState(() {
       _index++;
       _selected = null;
       _answered = false;
     });
+    if (_index >= _questions.length) {
+      setState(() => _finished = true);
+    }
   }
 
   void _restart() {
@@ -108,40 +209,57 @@ class _TriviaPageState extends State<TriviaPage> {
       _answered = false;
       _score = 0;
       _finished = false;
+      _startNewSession();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      type: MaterialType.transparency,
-      child: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Column(
-              children: [
-                _TopBar(score: _score, total: _questions.length),
-                Expanded(
-                  child: _finished
-                      ? _ResultView(
-                          score: _score,
-                          total: _questions.length,
-                          onRestart: _restart,
-                        )
-                      : _QuestionView(
-                          question: _question,
-                          index: _index,
-                          total: _questions.length,
-                          selected: _selected,
-                          answered: _answered,
-                          progress: _progress,
-                          onAnswer: _answer,
-                          onNext: _next,
-                        ),
-                ),
-              ],
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.secondary;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Uji Pengetahuan Tata Surya'),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        foregroundColor: Colors.white,
+      ),
+      body: Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                children: [
+                  _ProgressText(
+                    progressText: progressText,
+                    accent: accent,
+                    totalQuestions: _totalQuestions,
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: _finished
+                        ? _ResultView(
+                            score: _score,
+                            total: _totalQuestions,
+                            onRestart: _restart,
+                          )
+                        : _QuestionView(
+                            question: _questions[_index],
+                            index: _index,
+                            total: _totalQuestions,
+                            selected: _selected,
+                            answered: _answered,
+                            progress: progress,
+                            onAnswer: _answer,
+                            onNext: _next,
+                          ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -150,43 +268,38 @@ class _TriviaPageState extends State<TriviaPage> {
   }
 }
 
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.score, required this.total});
+class _ProgressText extends StatelessWidget {
+  final String progressText;
+  final Color accent;
+  final int totalQuestions;
 
-  final int score;
-  final int total;
+  const _ProgressText({
+    required this.progressText,
+    required this.accent,
+    required this.totalQuestions,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent = theme.colorScheme.secondary;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Row(
         children: [
           Text(
-            'Trivia',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
+            'Pertanyaan ',
+            style: theme.textTheme.bodySmall?.copyWith(color: Colors.white54),
+          ),
+          Text(
+            progressText,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: accent,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: accent.withValues(alpha: 0.4)),
-            ),
-            child: Text(
-              'Skor: $score/$total',
-              style: TextStyle(
-                color: accent,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+          Text(
+            ' dari $totalQuestions',
+            style: theme.textTheme.bodySmall?.copyWith(color: Colors.white54),
           ),
         ],
       ),
@@ -206,7 +319,7 @@ class _QuestionView extends StatelessWidget {
     required this.onNext,
   });
 
-  final _TriviaQuestion question;
+  final Question question;
   final int index;
   final int total;
   final int? selected;
@@ -219,50 +332,10 @@ class _QuestionView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = theme.colorScheme.secondary;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, bottomInset + 104),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Stack(
-            children: [
-              NasaImage(
-                url: NasaImages.triviaHeader,
-                height: 150,
-                width: double.infinity,
-                fit: BoxFit.cover,
-              ),
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.7),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 12,
-                child: Text(
-                  'Uji pengetahuan tata surya',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: 16),
         Row(
           children: [
@@ -310,9 +383,7 @@ class _QuestionView extends StatelessWidget {
                 const SizedBox(height: 16),
                 for (var i = 0; i < question.options.length; i++)
                   Padding(
-                    padding: EdgeInsets.only(
-                      bottom: i == question.options.length - 1 ? 0 : 10,
-                    ),
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, i == question.options.length - 1 ? 0 : 10),
                     child: _ChoiceTile(
                       letter: String.fromCharCode(65 + i),
                       text: question.options[i],
@@ -377,11 +448,11 @@ class _ChoiceTile extends StatelessWidget {
       letterColor = Colors.redAccent;
     } else if (dimmed) {
       background = Colors.white.withValues(alpha: 0.03);
-      border = Colors.white12;
-      letterColor = Colors.white38;
+      border = Colors.white24;
+      letterColor = Colors.white54;
     } else {
       background = const Color(0xFF202124);
-      border = Colors.white24;
+      border = Colors.white54;
       letterColor = theme.colorScheme.secondary;
     }
 
@@ -426,7 +497,7 @@ class _ChoiceTile extends StatelessWidget {
                   child: Text(
                     text,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: dimmed ? Colors.white38 : Colors.white,
+                      color: dimmed ? Colors.white54 : Colors.white,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -485,7 +556,7 @@ class _FeedbackPanel extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           explanation,
-          style: theme.textTheme.bodySmall?.copyWith(
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: Colors.white70,
             height: 1.45,
           ),
@@ -494,7 +565,7 @@ class _FeedbackPanel extends StatelessWidget {
         FilledButton(
           onPressed: onAction,
           style: FilledButton.styleFrom(
-            backgroundColor: theme.colorScheme.secondary,
+            backgroundColor: Theme.of(context).colorScheme.secondary,
             foregroundColor: Colors.black,
             minimumSize: const Size.fromHeight(48),
           ),
@@ -613,7 +684,7 @@ class _ResultView extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             foregroundColor: Colors.white,
             minimumSize: const Size.fromHeight(52),
-            side: const BorderSide(color: Colors.white24),
+            side: const BorderSide(color: Colors.white54),
           ),
         ),
       ],

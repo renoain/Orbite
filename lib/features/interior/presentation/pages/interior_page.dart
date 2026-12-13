@@ -471,7 +471,7 @@ class _InteriorPageState extends State<InteriorPage> {
                         Text(
                           'Drag untuk memutar, scroll untuk zoom.',
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: Colors.white38,
+                            color: Colors.white60,
                           ),
                         ),
                       ],
@@ -514,10 +514,10 @@ class _LayerChip extends StatelessWidget {
       selected: selected,
       onSelected: (_) => onSelected(),
       selectedColor: AppColors.secondary,
-      backgroundColor: const Color(0xFF1A1B1E),
-      side: const BorderSide(color: Color(0xFF2A2C30)),
+      backgroundColor: AppColors.surfaceElevated,
+      side: const BorderSide(color: AppColors.border),
       labelStyle: TextStyle(
-        color: selected ? Colors.black : Colors.white70,
+        color: selected ? Colors.black : Colors.white,
         fontSize: 12,
         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
       ),

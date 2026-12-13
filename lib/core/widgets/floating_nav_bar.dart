@@ -38,7 +38,7 @@ class FloatingNavBar extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.white24),
+              border: Border.all(color: Colors.white54),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,

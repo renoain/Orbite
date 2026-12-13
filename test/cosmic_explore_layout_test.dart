@@ -14,6 +14,7 @@ Future<void> _waitForLoad(WidgetTester tester) async {
 
 void main() {
   testWidgets('CosmicExplore holds a 360 px width', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -30,13 +31,13 @@ void main() {
     expect(find.text('Paspor Planet'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('Gravitasi'),
+      find.text('Fakta hari ini'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
 
-    expect(find.text('Gravitasi'), findsOneWidget);
+    expect(find.text('Fakta hari ini'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

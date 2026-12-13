@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:orbite/features/learn/presentation/pages/learn_page.dart';
 
+import 'support/fake_planets.dart';
+
 Future<void> _waitForLoad(WidgetTester tester) async {
   await tester.runAsync(() async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -29,7 +31,7 @@ void main() {
 
     expect(find.text('Pelajari Planet'), findsOneWidget);
     expect(find.text('Planet Hari Ini'), findsOneWidget);
-    expect(find.text('Menu Cepat'), findsOneWidget);
+    expect(find.text('Menu'), findsOneWidget);
     expect(find.text('Daftar Planet'), findsOneWidget);
     expect(find.text('Bandingkan'), findsOneWidget);
     expect(find.text('Trivia'), findsOneWidget);

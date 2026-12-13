@@ -8,9 +8,8 @@
 - [x] Membuat dokumentasi di docs/
 - [ ] Uji coba API dengan Flutter
 
-## Fase 2: Cloud Storage (Masa Depan)
-- [ ] Integrasi Cloudinary untuk upload dan serving gambar planet
-- [ ] Replace `assets/images/` URL dengan `Image.network()` ke Cloudinary
+## Fase 2: Peningkatan (Masa Depan)
+- [x] Menyimpan dan menyajikan semua gambar dari aset lokal (`assets/`)
 - [ ] Implementasi fitur user authentication dengan Laravel Sanctum
 - [ ] Setup CI/CD pipeline
 

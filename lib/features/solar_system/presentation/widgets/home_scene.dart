@@ -10,6 +10,7 @@ import 'package:orbite/features/solar_system/domain/entities/config_options.dart
 import 'package:orbite/features/solar_system/domain/entities/planet.dart';
 import 'package:orbite/features/solar_system/res/assets/textures.dart';
 import 'package:orbite/features/solar_system/utils/planet_util.dart';
+import 'package:orbite/features/solar_system/utils/texture_loader.dart';
 import 'package:three_dart/three_dart.dart' as three;
 import 'package:three_dart_jsm/three_dart_jsm.dart' as three_jsm;
 
@@ -63,6 +64,8 @@ class _HomeSceneState extends State<HomeScene> with TickerProviderStateMixin {
   final three.Raycaster _raycaster = three.Raycaster();
   final three.Vector2 _mouse = three.Vector2();
   Map<String, three.Object3D> _planetObjects = {};
+  Offset? _pointerDownPosition;
+  DateTime? _pointerDownAt;
 
   @override
   void initState() {
@@ -107,6 +110,8 @@ class _HomeSceneState extends State<HomeScene> with TickerProviderStateMixin {
                     color: Colors.black,
                     child: Listener(
                       onPointerDown: _onPointerDown,
+                      onPointerUp: _onPointerUp,
+                      onPointerCancel: _onPointerCancel,
                       child: Builder(
                         builder: (BuildContext context) {
                           if (_sceneState == SceneState.loading) {
@@ -189,6 +194,33 @@ class _HomeSceneState extends State<HomeScene> with TickerProviderStateMixin {
   }
 
   void _onPointerDown(PointerDownEvent event) {
+    _pointerDownPosition = event.localPosition;
+    _pointerDownAt = DateTime.now();
+  }
+
+  void _onPointerCancel(PointerCancelEvent event) {
+    _pointerDownPosition = null;
+    _pointerDownAt = null;
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    final start = _pointerDownPosition;
+    final startedAt = _pointerDownAt;
+    _pointerDownPosition = null;
+    _pointerDownAt = null;
+
+    if (start == null || startedAt == null) return;
+
+    // Abaikan drag orbit: hanya tangani klik singkat tanpa gerakan berarti.
+    if ((event.localPosition - start).distance > 8) return;
+    if (DateTime.now().difference(startedAt) > const Duration(milliseconds: 500)) {
+      return;
+    }
+
+    _handleTap(event.localPosition);
+  }
+
+  void _handleTap(Offset position) {
     if (_sceneState != SceneState.loaded ||
         _planetObjects.isEmpty ||
         width == null ||
@@ -196,8 +228,8 @@ class _HomeSceneState extends State<HomeScene> with TickerProviderStateMixin {
       return;
     }
 
-    final x = (event.localPosition.dx / width!) * 2 - 1;
-    final y = -(event.localPosition.dy / height!) * 2 + 1;
+    final x = (position.dx / width!) * 2 - 1;
+    final y = -(position.dy / height!) * 2 + 1;
 
     _mouse.set(x, y);
     _raycaster.setFromCamera(_mouse, _camera);
@@ -205,18 +237,17 @@ class _HomeSceneState extends State<HomeScene> with TickerProviderStateMixin {
     final meshes = <three.Object3D>[..._planetObjects.values, ?_sun];
     final intersects = _raycaster.intersectObjects(meshes, true);
 
-    if (intersects.isNotEmpty) {
-      final tapped = intersects.first;
-      var tappedObject = tapped.object;
-      while (tappedObject.parent != null && tappedObject.parent != _scene) {
-        tappedObject = tappedObject.parent!;
-      }
-      final planetId = _findPlanetId(tappedObject);
-      if (planetId != null) {
-        _focusOnPlanet(planetId);
-        widget.onPlanetTap?.call(planetId);
-      }
+    if (intersects.isEmpty) return;
+
+    var tappedObject = intersects.first.object;
+    while (tappedObject.parent != null && tappedObject.parent != _scene) {
+      tappedObject = tappedObject.parent!;
     }
+    final planetId = _findPlanetId(tappedObject);
+    if (planetId == null) return;
+
+    _focusOnPlanet(planetId);
+    widget.onPlanetTap?.call(planetId);
   }
 
   String? _findPlanetId(three.Object3D object) {
@@ -444,11 +475,11 @@ class _HomeSceneState extends State<HomeScene> with TickerProviderStateMixin {
       _scene.add(directionalLight);
 
       debugPrint('Creating sun...');
-      final sunTextureLoader = three.TextureLoader(null);
       final sunGeometry = three.SphereGeometry(15, 30, 30);
-      final sunMaterial = three.MeshBasicMaterial({
-        'map': await sunTextureLoader.loadAsync(textureSun),
-      });
+      final sunTexture = await loadTextureOrNull(textureSun);
+      final sunMaterial = three.MeshBasicMaterial(
+        sunTexture != null ? {'map': sunTexture} : {'color': 0xffcc33},
+      );
       final sunMesh = three.Mesh(sunGeometry, sunMaterial);
       _scene.add(sunMesh);
       _sun = sunMesh;

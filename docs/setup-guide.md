@@ -80,38 +80,15 @@ Jika ada error CORS, periksa `api/config/cors.php`.
 - Laravel: `storage/logs/laravel.log`
 - Flutter: `flutter doctor` untuk info sistem
 
-## 7. Cloud Storage (Cloudinary)
+## 7. Aset Lokal
 
-Gambar 2D (`image_url`) disajikan dari Cloudinary; tekstur 3D (`texture_url`) tetap lokal. Kredensial Cloudinary hanya disimpan di `api/.env` (server-side), tidak di repo dan tidak di aplikasi Flutter.
+Semua gambar planet, interior, dan tekstur 3D dibaca dari folder `assets/`. Tidak ada layanan gambar eksternal yang dikonfigurasi.
 
-### Konfigurasi
-Isi `api/.env`:
+- Gambar 2D: `assets/images/`, `assets/images/surface/`, `assets/images/interior/`
+- Tekstur 3D: `assets/textures/`
+- Data mock: `assets/mock/`
 
-```env
-CLOUDINARY_CLOUD_NAME=<cloud_name>
-CLOUDINARY_API_KEY=<api_key>
-CLOUDINARY_API_SECRET=<api_secret>
-CLOUDINARY_FOLDER=orbite
-IMAGE_CDN_BASE=https://res.cloudinary.com/<cloud_name>/image/upload/f_auto,q_auto
-```
-
-`IMAGE_CDN_BASE` boleh kosong; nilainya diturunkan otomatis dari `CLOUDINARY_CLOUD_NAME`.
-
-### Upload dan simpan URL ke database
-
-```bash
-php artisan cloudinary:upload path/ke/gambar.jpg --public-id=earth --planet=Earth
-php artisan cloudinary:upload path/ke/layer.jpg --public-id=earth_crust --planet=Earth --layer=Crust
-```
-
-- `--planet` menerima UUID, urutan (`3`), atau nama (`Earth`).
-- Tanpa `--planet`, file hanya diupload dan URL ditampilkan.
-- `--folder` default `orbite`; `--public-id` default nama file.
-- URL dari `secure_url` disimpan ke `planets.image_url` atau `interior_layers.image_url`.
-
-### Seed data gambar yang sudah ada
-
-Public ID mengikuti aset yang sudah diupload: `mercury`, `venus`, `earth`, `mars`, `jupiter`, `saturn`, `uranus`, `neptune`, serta `mercury_interior`, `venus_interior`, `earth_crust`, `mars_interior`, `jupiter_interior`, `saturn_interior`, `uranus_interior`, `neptune_interior`.
+### Seed data gambar lokal
 
 ```bash
 php artisan config:clear
@@ -119,11 +96,12 @@ php artisan db:seed --class=PlanetSeeder
 php artisan db:seed --class=InteriorLayerSeeder
 ```
 
+Seeder menyimpan path lokal, misalnya `assets/textures/earth.jpg` dan `assets/images/interior/earth_interior.jpg`.
+
 ### Verifikasi
 
-`GET /api/v1/planets` → `image_url` berupa `https://res.cloudinary.com/<cloud_name>/...`.
+`GET /api/v1/planets` mengembalikan `image_url` dan `texture_url` berupa path `assets/...`. Flutter memuatnya dengan `Image.asset` (2D) dan `TextureLoader` (3D).
 
 ### Catatan
-- API secret tidak boleh masuk Flutter atau repo; hanya `api/.env` yang gitignored.
-- `f_auto,q_auto` membuat Cloudinary otomatis memilih format/kompresi terbaik.
-- Untuk kembali ke aset lokal (dev), kosongkan `IMAGE_CDN_BASE` dan `CLOUDINARY_CLOUD_NAME` lalu reseed.
+- Folder `assets/images/interior/` dan `assets/images/surface/` didaftarkan sebagai direktori di `pubspec.yaml` agar semua isinya ikut dibundel.
+- Menambah gambar baru cukup menaruhnya di folder yang sudah terdaftar, lalu sesuaikan seeder atau `assets/mock/layers.json`.

@@ -1,5 +1,9 @@
 # ADR 006: Upload Cloudinary dari Backend
 
+## Status
+
+Digantikan oleh ADR 007 (2026-12-12). Integrasi Cloudinary dihapus dan semua aset kembali lokal.
+
 ## Konteks
 
 - ADR 004 memilih Cloudinary dengan upload manual dan tanpa kredensial di repo.

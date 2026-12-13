@@ -5,6 +5,7 @@ import 'package:orbite/features/solar_system/domain/entities/planet.dart';
 import 'package:orbite/features/solar_system/params/create_planet_params.dart';
 import 'package:orbite/features/solar_system/params/planet_ring_params.dart';
 import 'package:orbite/features/solar_system/res/assets/textures.dart';
+import 'package:orbite/features/solar_system/utils/texture_loader.dart';
 import 'package:three_dart/three_dart.dart' as three;
 
 const int _sphereSegments = 30;
@@ -21,16 +22,16 @@ class PlanetUtil {
   static final PlanetUtil _instance = PlanetUtil._();
   static PlanetUtil get instance => _instance;
   Future<Planet> initializePlanet(three.Scene scene) async {
-    return Planet(
-      mecury: await _createPlanet(
+    final meshes = await Future.wait([
+      _createPlanet(
         CreatePlanetParams(size: 3.2, texture: textureMecury, position: 28),
         scene,
       ),
-      venus: await _createPlanet(
+      _createPlanet(
         CreatePlanetParams(size: 5.8, texture: textureVenus, position: 44),
         scene,
       ),
-      saturn: await _createPlanet(
+      _createPlanet(
         CreatePlanetParams(
           size: 10,
           texture: textureSaturn,
@@ -43,19 +44,19 @@ class PlanetUtil {
         ),
         scene,
       ),
-      earth: await _createPlanet(
+      _createPlanet(
         CreatePlanetParams(size: 6, texture: textureEarth, position: 62),
         scene,
       ),
-      jupiter: await _createPlanet(
+      _createPlanet(
         CreatePlanetParams(size: 12, texture: textureJupiter, position: 100),
         scene,
       ),
-      mars: await _createPlanet(
+      _createPlanet(
         CreatePlanetParams(size: 4, texture: textureMars, position: 78),
         scene,
       ),
-      uranus: await _createPlanet(
+      _createPlanet(
         CreatePlanetParams(
           size: 7,
           texture: textureUranus,
@@ -68,14 +69,26 @@ class PlanetUtil {
         ),
         scene,
       ),
-      neptune: await _createPlanet(
+      _createPlanet(
         CreatePlanetParams(size: 7, texture: textureNeptune, position: 200),
         scene,
       ),
-      pluto: await _createPlanet(
+      _createPlanet(
         CreatePlanetParams(size: 2.8, texture: texturePluto, position: 216),
         scene,
       ),
+    ]);
+
+    return Planet(
+      mecury: meshes[0],
+      venus: meshes[1],
+      saturn: meshes[2],
+      earth: meshes[3],
+      jupiter: meshes[4],
+      mars: meshes[5],
+      uranus: meshes[6],
+      neptune: meshes[7],
+      pluto: meshes[8],
     );
   }
 
@@ -88,10 +101,10 @@ class PlanetUtil {
       _sphereSegments,
       _sphereSegments,
     );
-    final mecuryTextureLoader = three.TextureLoader(null);
-    final mat = three.MeshStandardMaterial({
-      'map': await mecuryTextureLoader.loadAsync(createPlanetParams.texture),
-    });
+    final tex = await loadTextureOrNull(createPlanetParams.texture);
+    final mat = three.MeshStandardMaterial(
+      tex != null ? {'map': tex} : {'color': 0x8a93a8},
+    );
     final mesh = three.Mesh(geo, mat);
     final object3d = three.Object3D()..add(mesh);
     if (createPlanetParams.planetRingParams != null) {
@@ -101,11 +114,12 @@ class PlanetUtil {
         ring.outerRadius,
         _ringSegments,
       );
-      final ringTextureLoader = three.TextureLoader(null);
-      final ringMat = three.MeshBasicMaterial({
-        'map': await ringTextureLoader.loadAsync(ring.texture),
-        'side': three.DoubleSide,
-      });
+      final ringTex = await loadTextureOrNull(ring.texture);
+      final ringMat = three.MeshBasicMaterial(
+        ringTex != null
+            ? {'map': ringTex, 'side': three.DoubleSide}
+            : {'color': 0xcfd4e6, 'side': three.DoubleSide},
+      );
       final ringMesh = three.Mesh(ringGeo, ringMat);
       object3d.add(ringMesh);
       ringMesh.position.x = createPlanetParams.position;

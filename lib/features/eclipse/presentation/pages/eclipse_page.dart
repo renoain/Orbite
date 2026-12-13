@@ -468,7 +468,7 @@ class _EclipsePageState extends State<EclipsePage> {
                         Text(
                           'Drag untuk memutar kamera, scroll untuk zoom.',
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: Colors.white38,
+                            color: Colors.white60,
                           ),
                         ),
                       ],

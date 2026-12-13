@@ -2,12 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:orbite/app/di.dart';
 import 'package:orbite/core/theme/app_theme.dart';
+import 'package:orbite/core/widgets/nasa_image.dart';
 import 'package:orbite/features/solar_system/presentation/widgets/home_scene.dart';
 
 String _formatSpeed(double value) {
   final text = value.toStringAsFixed(2);
   return '${text.replaceFirst(RegExp(r'\.?0+$'), '')}x';
+}
+
+class _PlanetCardData {
+  const _PlanetCardData({
+    required this.name,
+    required this.description,
+    required this.imageUrl,
+    required this.routeName,
+  });
+
+  final String name;
+  final String description;
+  final String imageUrl;
+  final String? routeName;
 }
 
 class SolarSystemPage extends StatefulWidget {
@@ -65,6 +81,173 @@ class _SolarSystemPageState extends State<SolarSystemPage> {
     setState(() {
       _speed = value;
     });
+  }
+
+  Future<_PlanetCardData?> _loadPlanetCardData(String planetId) async {
+    if (planetId == 'sun') {
+      return const _PlanetCardData(
+        name: 'Matahari',
+        description: 'Bintang pusat Tata Surya, sumber energi dan cahaya bagi planet-planet.',
+        imageUrl: 'assets/textures/sun.jpg',
+        routeName: null,
+      );
+    }
+
+    if (planetId == 'pluto') {
+      return const _PlanetCardData(
+        name: 'Pluto',
+        description: 'Planet kerdil di sabuk Kuiper. Tidak termasuk delapan planet utama pada dataset.',
+        imageUrl: 'assets/textures/pluto.jpg',
+        routeName: null,
+      );
+    }
+
+    final planets = await AppDependencies.getPlanets.call();
+    for (final planet in planets) {
+      if (planet.name.toLowerCase() == planetId.toLowerCase()) {
+        return _PlanetCardData(
+          name: planet.displayName,
+          description: planet.description,
+          imageUrl: planet.textureUrl,
+          routeName: planet.name,
+        );
+      }
+    }
+
+    return null;
+  }
+
+  Future<void> _showPlanetCard(String planetId) async {
+    if (!mounted) return;
+
+    final dataFuture = _loadPlanetCardData(planetId);
+    final routeName = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        return SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.5,
+            ),
+            child: FutureBuilder<_PlanetCardData?>(
+              future: dataFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+
+                final data = snapshot.data;
+                if (data == null) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.public_off,
+                          color: Colors.white54,
+                          size: 40,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Data planet tidak tersedia.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: Colors.white70,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        OutlinedButton(
+                          onPressed: () => Navigator.pop(sheetContext),
+                          child: const Text('Tutup'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: SizedBox(
+                              width: 84,
+                              height: 84,
+                              child: NasaImage(
+                                url: data.imageUrl,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  data.name,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  data.description,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: Colors.white70,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (data.routeName != null) ...[
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () =>
+                                Navigator.pop(sheetContext, data.routeName),
+                            icon: const Icon(Icons.open_in_new),
+                            label: const Text('Lihat Detail Lengkap'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+
+    if (routeName != null && mounted) {
+      Navigator.pushNamed(context, '/planet-focus', arguments: routeName);
+    }
   }
 
   Future<void> _showSpeedSheet() {
@@ -146,7 +329,7 @@ class _SolarSystemPageState extends State<SolarSystemPage> {
                                   : Colors.white,
                               fontWeight: FontWeight.w600,
                             ),
-                            side: const BorderSide(color: Colors.white24),
+                            side: const BorderSide(color: Colors.white54),
                           ),
                       ],
                     ),
@@ -167,7 +350,11 @@ class _SolarSystemPageState extends State<SolarSystemPage> {
       body: Stack(
         children: [
           Positioned.fill(
-            child: HomeScene(isPlaying: _isPlaying, speed: _speed),
+            child: HomeScene(
+              isPlaying: _isPlaying,
+              speed: _speed,
+              onPlanetTap: _showPlanetCard,
+            ),
           ),
           if (_showHint)
             Positioned(

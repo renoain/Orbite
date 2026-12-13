@@ -23,6 +23,7 @@ class Planet extends Model
         'orbital_period_days',
         'moons',
         'gravity',
+        'mean_temperature_c',
         'texture_url',
     ];
 
