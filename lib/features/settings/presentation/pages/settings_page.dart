@@ -59,14 +59,7 @@ class _SettingsTile extends StatelessWidget {
 }
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({
-    super.key,
-    this.onLocaleChanged,
-    this.locale,
-  });
-
-  final Locale? locale;
-  final ValueChanged<Locale>? onLocaleChanged;
+  const SettingsPage({super.key});
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -87,22 +80,6 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          // --- Section: Bahasa ---
-          _SettingsSection(title: locale.language, children: [
-            _LanguageOption(
-              locale: widget.locale,
-              isSelected: widget.locale != null && widget.locale == Locale('id', ''),
-              onSelect: () => widget.onLocaleChanged?.call(Locale('id', '')),
-              label: 'Indonesia',
-            ),
-            _LanguageOption(
-              locale: const Locale('en', ''),
-              isSelected: widget.locale != null && widget.locale == const Locale('en', ''),
-              onSelect: () => widget.onLocaleChanged?.call(const Locale('en', '')),
-              label: 'English',
-            ),
-          ]),
-          const _SettingsDivider(),
           // --- Section: Akun ---
           _SettingsSection(title: 'Akun', children: [
             _SettingsTile(
@@ -271,36 +248,5 @@ class _SettingsDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Divider(height: 16, thickness: 1);
-  }
-}
-
-class _LanguageOption extends StatefulWidget {
-  const _LanguageOption({
-    required this.locale,
-    required this.isSelected,
-    required this.onSelect,
-    required this.label,
-  });
-
-  final Locale? locale;
-  final bool isSelected;
-  final VoidCallback onSelect;
-  final String label;
-
-  @override
-  State<_LanguageOption> createState() => _LanguageOptionState();
-}
-
-class _LanguageOptionState extends State<_LanguageOption> {
-  @override
-  Widget build(BuildContext context) {
-    final effectiveLocale = widget.locale ?? Locale('id', '');
-    return RadioListTile<Locale>(
-      title: Text(widget.label),
-      value: effectiveLocale,
-      groupValue: widget.isSelected ? effectiveLocale : null,
-      onChanged: (_) => widget.onSelect?.call(),
-      activeColor: Theme.of(context).colorScheme.secondary,
-    );
   }
 }

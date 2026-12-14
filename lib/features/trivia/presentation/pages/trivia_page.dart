@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:orbite/core/services/trivia_progress.dart';
 
 class Question {
   Question({
+    required this.id,
     required this.question,
     required this.options,
     required this.correctIndex,
@@ -9,6 +13,7 @@ class Question {
     this.isMatch = false,
   });
 
+  final String id;
   final String question;
   final List<String> options;
   final int correctIndex;
@@ -17,14 +22,16 @@ class Question {
 }
 
 class TriviaPage extends StatefulWidget {
-  const TriviaPage({super.key});
+  const TriviaPage({super.key, this.questions});
+
+  final List<Question>? questions;
 
   @override
   State<TriviaPage> createState() => _TriviaPageState();
 }
 
 class _TriviaPageState extends State<TriviaPage> {
-  static const _totalQuestions = 10;
+  static const _sessionSize = 10;
 
   List<Question> _questions = [];
   int _index = 0;
@@ -32,24 +39,55 @@ class _TriviaPageState extends State<TriviaPage> {
   bool _answered = false;
   int _score = 0;
   bool _finished = false;
+  Set<String> _completedIds = <String>{};
 
   @override
   void initState() {
     super.initState();
+    _loadProgress();
     _startNewSession();
   }
 
+  Future<void> _loadProgress() async {
+    final completed = await TriviaProgress.completedQuestionIds();
+    if (!mounted) return;
+    setState(() => _completedIds = completed);
+  }
+
+  Future<void> _markCompleted(String questionId) async {
+    final completed = await TriviaProgress.markCorrect(questionId);
+    if (!mounted) return;
+    setState(() => _completedIds = completed);
+  }
+
+  int get _totalQuestions => _questions.isEmpty ? _sessionSize : _questions.length;
+
   void _startNewSession() {
+    final provided = widget.questions;
+    if (provided != null && provided.isNotEmpty) {
+      setState(() {
+        _questions = List<Question>.of(provided);
+        _index = 0;
+        _selected = null;
+        _answered = false;
+        _score = 0;
+        _finished = false;
+      });
+      return;
+    }
+
     var questions = <Question>[];
 
     final List<Question> mcQuestions = [
       Question(
+        id: 'largest_planet',
         question: 'Planet terbesar di tata surya adalah?',
         options: ['Mars', 'Jupiter', 'Saturnus', 'Neptunus'],
         correctIndex: 1,
         explanation: 'Jupiter adalah planet terbesar dengan diameter sekitar 143.000 km.',
       ),
       Question(
+        id: 'red_planet',
         question: 'Planet merah dikenal sebagai?',
         options: ['Venus', 'Mars', 'Merkurius', 'Jupiter'],
         correctIndex: 1,
@@ -57,36 +95,42 @@ class _TriviaPageState extends State<TriviaPage> {
             'Mars disebut planet merah karena oksida besi di permukaannya.',
       ),
       Question(
+        id: 'famous_rings',
         question: 'Planet dengan cincin paling terkenal?',
         options: ['Uranus', 'Neptunus', 'Saturnus', 'Jupiter'],
         correctIndex: 2,
         explanation: 'Saturnus memiliki cincin paling mencolok dan terang.',
       ),
       Question(
+        id: 'closest_sun',
         question: 'Planet terdekat dengan Matahari?',
         options: ['Venus', 'Merkurius', 'Bumi', 'Mars'],
         correctIndex: 1,
         explanation: 'Merkurius adalah planet terdekat dengan Matahari.',
       ),
       Question(
+        id: 'thick_atmosphere',
         question: 'Planet yang memiliki atmosfer tebal?',
         options: ['Merkurius', 'Venus', 'Bumi', 'Mars'],
         correctIndex: 1,
         explanation: 'Venus memiliki atmosfer tebal dari karbon dioksida.',
       ),
       Question(
+        id: 'smallest_planet',
         question: 'Planet terkecil di tata surya?',
         options: ['Pluto', 'Merkurius', 'Mars', 'Venus'],
         correctIndex: 1,
         explanation: 'Merkurius adalah planet terkecil setelah Pluto (dulu).',
       ),
       Question(
+        id: 'blue_planet',
         question: 'Apa yang disebut "Planet Biru"?',
         options: ['Venus', 'Uranus', 'Neptunus', 'Saturnus'],
         correctIndex: 2,
         explanation: 'Uranus disebut planet biru karena metana di atmosfernya.',
       ),
       Question(
+        id: 'jupiter_moons',
         question: 'Berapa bulan yang memiliki Jupiter?',
         options: ['16', '79', '128', '23'],
         correctIndex: 1,
@@ -100,6 +144,7 @@ class _TriviaPageState extends State<TriviaPage> {
     // 3 pertanyaan match gambar (Planet Match)
     final matchQuestions = [
       Question(
+        id: 'match_thick_atmosphere',
         question: 'Pada planet apa atmosfer tebal?',
         options: ['Mars', 'Jupiter', 'Saturnus', 'Uranus'],
         correctIndex: 1,
@@ -108,6 +153,7 @@ class _TriviaPageState extends State<TriviaPage> {
         isMatch: true,
       ),
       Question(
+        id: 'match_red_surface',
         question: 'Pada planet apa surface merah?',
         options: ['Venus', 'Mars', 'Merkurius', 'Jupiter'],
         correctIndex: 1,
@@ -116,6 +162,7 @@ class _TriviaPageState extends State<TriviaPage> {
         isMatch: true,
       ),
       Question(
+        id: 'match_rings',
         question: 'Pada planet apa terdapat cincin?',
         options: ['Uranus', 'Neptunus', 'Saturnus', 'Jupiter'],
         correctIndex: 2,
@@ -129,12 +176,14 @@ class _TriviaPageState extends State<TriviaPage> {
     // 2 pertanyaan benar/salah (statement about planet)
     final bsQuestions = [
       Question(
+        id: 'true_jupiter_moons',
         question: 'Benar: Jupiter memiliki 79 bulan yang tercatat.',
         options: ['Benar', 'Salah'],
         correctIndex: 0,
         explanation: 'Benar, Jupiter memiliki 79 bulan yang tercatat.',
       ),
       Question(
+        id: 'true_venus_distance',
         question:
             'Benar: Venus adalah planet terdekat dari Bumi setelah Merkurius.',
         options: ['Benar', 'Salah'],
@@ -147,13 +196,14 @@ class _TriviaPageState extends State<TriviaPage> {
     questions.addAll(bsQuestions);
 
     // Pastikan total 10 pertanyaan (ambil maksimal dari setiap kategori)
-    if (questions.length > 10) {
-      questions = questions.sublist(0, 10);
-    } else if (questions.length < 10) {
+    if (questions.length > _sessionSize) {
+      questions = questions.sublist(0, _sessionSize);
+    } else if (questions.length < _sessionSize) {
       // Tambahkan pertanyaan filler jika kurang dari 10
-      while (questions.length < 10) {
+      while (questions.length < _sessionSize) {
         questions.add(
           Question(
+            id: 'filler_${questions.length}',
             question: 'Pertanyaan filler',
             options: ['A', 'B', 'C', 'D'],
             correctIndex: 0,
@@ -184,11 +234,16 @@ class _TriviaPageState extends State<TriviaPage> {
 
   void _answer(int index) {
     if (_answered) return;
+    final question = _questions[_index];
+    final correct = index == question.correctIndex;
     setState(() {
       _selected = index;
       _answered = true;
-      if (index == _questions[_index].correctIndex) _score++;
+      if (correct) _score++;
     });
+    if (correct) {
+      unawaited(_markCompleted(question.id));
+    }
   }
 
   void _next() {
@@ -238,6 +293,7 @@ class _TriviaPageState extends State<TriviaPage> {
                     progressText: progressText,
                     accent: accent,
                     totalQuestions: _totalQuestions,
+                    completed: _completedIds.length.clamp(0, _totalQuestions),
                   ),
                   const SizedBox(height: 16),
                   Expanded(
@@ -254,6 +310,9 @@ class _TriviaPageState extends State<TriviaPage> {
                             selected: _selected,
                             answered: _answered,
                             progress: progress,
+                            completed: _completedIds.contains(
+                              _questions[_index].id,
+                            ),
                             onAnswer: _answer,
                             onNext: _next,
                           ),
@@ -272,34 +331,69 @@ class _ProgressText extends StatelessWidget {
   final String progressText;
   final Color accent;
   final int totalQuestions;
+  final int completed;
 
   const _ProgressText({
     required this.progressText,
     required this.accent,
     required this.totalQuestions,
+    required this.completed,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ratio = totalQuestions == 0 ? 0.0 : completed / totalQuestions;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Pertanyaan ',
-            style: theme.textTheme.bodySmall?.copyWith(color: Colors.white54),
+          Row(
+            children: [
+              Text(
+                'Pertanyaan ',
+                style:
+                    theme.textTheme.bodySmall?.copyWith(color: Colors.white54),
+              ),
+              Text(
+                progressText,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: accent,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                ' dari $totalQuestions',
+                style:
+                    theme.textTheme.bodySmall?.copyWith(color: Colors.white54),
+              ),
+            ],
           ),
-          Text(
-            progressText,
-            style: theme.textTheme.bodySmall?.copyWith(
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(Icons.verified_outlined, size: 14, color: accent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Progres trivia: $completed/$totalQuestions pertanyaan '
+                  'sudah dijawab benar',
+                  style:
+                      theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: ratio.clamp(0.0, 1.0),
+              minHeight: 3,
+              backgroundColor: Colors.white12,
               color: accent,
-              fontWeight: FontWeight.w700,
             ),
-          ),
-          Text(
-            ' dari $totalQuestions',
-            style: theme.textTheme.bodySmall?.copyWith(color: Colors.white54),
           ),
         ],
       ),
@@ -315,6 +409,7 @@ class _QuestionView extends StatelessWidget {
     required this.selected,
     required this.answered,
     required this.progress,
+    required this.completed,
     required this.onAnswer,
     required this.onNext,
   });
@@ -325,6 +420,7 @@ class _QuestionView extends StatelessWidget {
   final int? selected;
   final bool answered;
   final double progress;
+  final bool completed;
   final ValueChanged<int> onAnswer;
   final VoidCallback onNext;
 
@@ -372,6 +468,24 @@ class _QuestionView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (completed) ...[
+                  Row(
+                    children: [
+                      Icon(Icons.check_circle, size: 16, color: accent),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Sudah pernah kamu jawab benar',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Text(
                   question.question,
                   style: theme.textTheme.titleMedium?.copyWith(
@@ -534,7 +648,6 @@ class _FeedbackPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final color = correct ? Colors.greenAccent : Colors.redAccent;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:orbite/core/services/planet_passport.dart';
 import 'package:orbite/core/theme/app_theme.dart';
 import 'package:orbite/features/planet_focus/presentation/widgets/planet_cross_section.dart';
 
@@ -61,6 +62,7 @@ class _PlanetFocusPageState extends State<PlanetFocusPage> {
   late int _planetIndex;
   int _selectedIndex = 0;
   bool _loading = true;
+  bool _explored = false;
   String? _error;
   List<PlanetLayerInfo> _layers = const [];
   String _crossSectionAsset = 'assets/images/interior/earth_internal.png';
@@ -74,6 +76,26 @@ class _PlanetFocusPageState extends State<PlanetFocusPage> {
     );
     if (_planetIndex < 0) _planetIndex = 2;
     unawaited(_loadLayers());
+    unawaited(_loadExplored());
+  }
+
+  Future<void> _loadExplored() async {
+    final explored = await PlanetPassport.isExplored(_planetName);
+    if (!mounted) return;
+    setState(() => _explored = explored);
+  }
+
+  Future<void> _markExplored() async {
+    await PlanetPassport.markExplored(_planetName);
+    if (!mounted) return;
+    setState(() => _explored = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '$_planetName ditandai sudah dijelajahi. Paspor bertambah.',
+        ),
+      ),
+    );
   }
 
   String _idFromName(String name) {
@@ -150,6 +172,7 @@ class _PlanetFocusPageState extends State<PlanetFocusPage> {
       _planetIndex = newIndex;
       _selectedIndex = 0;
     });
+    unawaited(_loadExplored());
     await _loadLayers();
   }
 
@@ -397,6 +420,26 @@ class _PlanetFocusPageState extends State<PlanetFocusPage> {
                 icon: const Icon(Icons.open_in_full, size: 18),
                 label: Text('Detail lapisan ${layer.name}'),
               ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: _explored
+                  ? OutlinedButton.icon(
+                      onPressed: null,
+                      icon: const Icon(Icons.check_circle),
+                      label: const Text('Sudah Dijelajahi'),
+                    )
+                  : FilledButton.icon(
+                      onPressed: _markExplored,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: theme.colorScheme.secondary,
+                        foregroundColor: Colors.black,
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      icon: const Icon(Icons.check_circle_outline),
+                      label: const Text('Tandai Sudah Dijelajahi'),
+                    ),
             ),
             const SizedBox(height: 12),
             Text(

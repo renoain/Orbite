@@ -37,11 +37,6 @@ class _AppState extends State<App> {
     setState(() => _locale = Locale(lang, ''));
   }
 
-  Future<void> _saveLocale() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('locale_language', _locale.languageCode);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -131,10 +126,7 @@ class _AppState extends State<App> {
         page = QuizPage(planetName: settings.arguments as String? ?? 'Planet');
         break;
       case '/settings':
-        page = SettingsPage(locale: _locale, onLocaleChanged: (Locale locale) {
-          setState(() => _locale = locale);
-          _saveLocale();
-        });
+        page = const SettingsPage();
         break;
       default:
         page = const OnboardingPage();

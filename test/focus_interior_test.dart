@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:orbite/features/interior/presentation/pages/interior_page.dart';
 import 'package:orbite/features/planet_focus/presentation/pages/planet_focus_page.dart';
@@ -14,6 +15,7 @@ void main() {
   late Map<String, dynamic> layerData;
 
   setUpAll(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
     final raw = await rootBundle.loadString('assets/mock/layers.json');
     layerData = json.decode(raw) as Map<String, dynamic>;
   });
@@ -59,6 +61,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Struktur dalam Bumi'), findsNothing);
+  });
+
+  testWidgets('Mark explored updates the planet passport', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await pumpFocusPage(tester);
+
+    final markButton = find.text('Tandai Sudah Dijelajahi');
+    await tester.ensureVisible(markButton);
+    await tester.pump();
+    await tester.tap(markButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Sudah Dijelajahi'), findsOneWidget);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('visited_planets'), contains('Bumi'));
   });
 
   testWidgets('PlanetFocusPage holds a 320 px width', (tester) async {

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:orbite/app/di.dart';
 import 'package:orbite/core/constants/nasa_images.dart';
+import 'package:orbite/core/services/planet_passport.dart';
 import 'package:orbite/core/widgets/nasa_image.dart';
 import 'package:orbite/features/solar_system/domain/entities/planet_detail.dart';
 import 'package:orbite/features/solar_system/domain/entities/planet_summary.dart';
@@ -28,6 +29,8 @@ class PlanetDetailPage extends StatefulWidget {
 class _PlanetDetailPageState extends State<PlanetDetailPage> {
   late Future<PlanetDetail?> _future;
   bool _isFavorite = false;
+  bool _isExplored = false;
+  String? _exploredName;
   final TextEditingController _massController = TextEditingController(text: '70');
   double? _weightOnPlanet;
   late final PageController _imageController;
@@ -56,11 +59,28 @@ class _PlanetDetailPageState extends State<PlanetDetailPage> {
   Future<void> _saveLastViewed() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('last_viewed_planet', widget.planetName);
-    final visited = prefs.getStringList('visited_planets') ?? <String>[];
-    if (!visited.contains(widget.planetName)) {
-      visited.add(widget.planetName);
-      await prefs.setStringList('visited_planets', visited);
-    }
+  }
+
+  Future<void> _refreshExplored(String displayName) async {
+    final explored = await PlanetPassport.isExplored(displayName);
+    if (!mounted) return;
+    setState(() {
+      _exploredName = displayName;
+      _isExplored = explored;
+    });
+  }
+
+  Future<void> _markExplored() async {
+    final name = _exploredName;
+    if (name == null) return;
+    await PlanetPassport.markExplored(name);
+    if (!mounted) return;
+    setState(() => _isExplored = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$name ditandai sudah dijelajahi. Paspor bertambah.'),
+      ),
+    );
   }
 
   Future<void> _loadFavorite() async {
@@ -109,6 +129,7 @@ class _PlanetDetailPageState extends State<PlanetDetailPage> {
 
       final planet = await loadPlanet(match.id);
       _saveLastViewed();
+      await _refreshExplored(planet.displayName);
       await _prepareImages(planet);
       return planet;
     } catch (_) {
@@ -429,6 +450,23 @@ class _PlanetDetailPageState extends State<PlanetDetailPage> {
                   icon: const Icon(Icons.quiz),
                   label: const Text('Kuis Planet'),
                 ),
+                const SizedBox(height: 12),
+                if (_isExplored)
+                  OutlinedButton.icon(
+                    onPressed: null,
+                    icon: const Icon(Icons.check_circle),
+                    label: const Text('Sudah Dijelajahi'),
+                  )
+                else
+                  FilledButton.icon(
+                    onPressed: _markExplored,
+                    icon: const Icon(Icons.check_circle_outline),
+                    label: const Text('Tandai Sudah Dijelajahi'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: theme.colorScheme.secondary,
+                      foregroundColor: Colors.black,
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _toggleFavorite,
