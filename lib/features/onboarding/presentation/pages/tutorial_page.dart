@@ -6,7 +6,7 @@ class TutorialPage extends StatefulWidget {
   const TutorialPage({super.key});
 
   @override
-State<TutorialPage> createState() => _TutorialPageState();
+  State<TutorialPage> createState() => _TutorialPageState();
 }
 
 class _TutorialPageState extends State<TutorialPage> {
@@ -15,39 +15,33 @@ class _TutorialPageState extends State<TutorialPage> {
   final List _steps = const [
     {
       'title': 'Selamat Datang di Orbite!',
-      'description':
-          'Aplikasi ini menyajikan visualisasi tata surya 3D interaktif serta informasi lengkap setiap planet. Anda bisa menjelajah planet, melihat interior, dan bermain kuis.',
+      'description': 'Aplikasi ini menyajikan visualisasi tata surya 3D interaktif serta informasi lengkap setiap planet. Anda bisa menjelajah planet, melihat interior, dan bermain kuis.',
     },
     {
       'title': 'Daftar Planet',
-      'description':
-          'Di sini Anda bisa melihat daftar planet lengkap dengan deskripsi, ukuran, dan informasi interior. Klik planet untuk detail lanjut.',
+      'description': 'Di sini Anda bisa melihat daftar planet lengkap dengan deskripsi, ukuran, dan informasi interior. Klik planet untuk detail lanjut.',
     },
     {
       'title': 'Navigasi',
-      'description':
-          'Gunakan navbar di bagian bawah untuk berpindah antar fitur: Jelajahi, Daftar Planet, Kuis, dan Setelan.',
+      'description': 'Gunakan navbar di bagian bawah untuk berpindah antar fitur: Jelajahi, Daftar Planet, Kuis, dan Setelan.',
     },
     {
       'title': 'Bantuan',
-      'description':
-          'Klik ikon "?" kapan saja di aplikasi untuk membuka panduan ini kembali dan menjelaskan fitur-fitur.',
+      'description': 'Klik ikon "?" kapan saja di aplikasi untuk membuka panduan ini kembali dan menjelaskan fitur-fitur.',
     },
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: _buildTutorialStep(),
-    );
+    return Scaffold(body: _buildTutorialStep());
   }
 
   Widget _buildTutorialStep() {
-    final step = _steps[_currentStep];
     if (_currentStep >= _steps.length) {
       // Tutorial selesai, simpan status dan pindah ke home
       _saveTutorialStatus(true);
       Future.delayed(const Duration(milliseconds: 500), () {
+        if (!mounted) return;
         Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
       });
       return const Scaffold(
@@ -59,6 +53,8 @@ class _TutorialPageState extends State<TutorialPage> {
         ),
       );
     }
+
+    final step = _steps[_currentStep];
 
     return Center(
       child: SingleChildScrollView(
@@ -124,10 +120,15 @@ class _TutorialPageState extends State<TutorialPage> {
                     } else {
                       _saveTutorialStatus(true);
                       Navigator.pushNamedAndRemoveUntil(
-                          context, '/home', (route) => false);
+                        context,
+                        '/home',
+                        (route) => false,
+                      );
                     }
                   },
-                  child: Text(_currentStep < _steps.length - 1 ? 'Lanjut' : 'Selesai'),
+                  child: Text(
+                    _currentStep < _steps.length - 1 ? 'Lanjut' : 'Selesai',
+                  ),
                 ),
                 const SizedBox(width: 16),
                 if (_currentStep > 0)
@@ -136,7 +137,10 @@ class _TutorialPageState extends State<TutorialPage> {
                       // Skip tutorial
                       _saveTutorialStatus(true);
                       Navigator.pushNamedAndRemoveUntil(
-                          context, '/home', (route) => false);
+                        context,
+                        '/home',
+                        (route) => false,
+                      );
                     },
                     child: const Text('Lewati'),
                   ),
@@ -153,3 +157,4 @@ class _TutorialPageState extends State<TutorialPage> {
     await prefs.setBool('hasSeenTutorial', hasSeen);
     await prefs.setBool('hasSeenOnboarding', true);
   }
+}

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:orbite/app/di.dart';
 import 'package:orbite/core/theme/app_theme.dart';
+import 'package:orbite/core/widgets/home_tutorial.dart';
 import 'package:orbite/core/widgets/nasa_image.dart';
 import 'package:orbite/features/solar_system/domain/entities/planet_summary.dart';
 
@@ -15,9 +16,18 @@ const _muted = Color(0xB3FFFFFF);
 const _subtle = Color(0x8AFFFFFF);
 
 class CosmicExplore extends StatefulWidget {
-  const CosmicExplore({super.key, this.loadPlanets});
+  const CosmicExplore({
+    super.key,
+    this.loadPlanets,
+    this.tutorialKeys,
+    this.onReady,
+    this.onShowTutorial,
+  });
 
   final Future<List<PlanetSummary>> Function()? loadPlanets;
+  final HomeTutorialKeys? tutorialKeys;
+  final VoidCallback? onReady;
+  final VoidCallback? onShowTutorial;
 
   @override
   State<CosmicExplore> createState() => _CosmicExploreState();
@@ -66,6 +76,7 @@ class _CosmicExploreState extends State<CosmicExplore> {
         _featuredPlanet = _getRandomPlanet();
         _loading = false;
       });
+      widget.onReady?.call();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -125,14 +136,17 @@ class _CosmicExploreState extends State<CosmicExplore> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _HeroPlanet(
+                key: widget.tutorialKeys?.hero,
                 planet: _featuredPlanet!,
                 height: heroHeight,
+                onShowTutorial: widget.onShowTutorial,
                 onOpen: () =>
                     _openFocus(_featuredPlanet!['name'] as String? ?? ''),
               ),
-              const _ExploreRail(),
+              _ExploreRail(key: widget.tutorialKeys?.menu),
               const _DailyFact(),
               _Passport(
+                key: widget.tutorialKeys?.passport,
                 planets: _planets,
                 visited: _visited.toSet(),
                 onOpen: _openFocus,
@@ -200,14 +214,17 @@ class _OrbitMarkPainter extends CustomPainter {
 
 class _HeroPlanet extends StatelessWidget {
   const _HeroPlanet({
+    super.key,
     required this.planet,
     required this.height,
     required this.onOpen,
+    this.onShowTutorial,
   });
 
   final Map<String, dynamic> planet;
   final double height;
   final VoidCallback onOpen;
+  final VoidCallback? onShowTutorial;
 
   String get _imagePath {
     final texture = planet['texture'] as String? ?? '';
@@ -295,6 +312,18 @@ class _HeroPlanet extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (onShowTutorial != null) ...[
+                      const Spacer(),
+                      IconButton(
+                        onPressed: onShowTutorial,
+                        tooltip: 'Buka tutorial',
+                        icon: const Icon(Icons.help_outline),
+                        style: IconButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          backgroundColor: Colors.black.withValues(alpha: 0.3),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -458,7 +487,7 @@ class _HeroStat extends StatelessWidget {
 }
 
 class _ExploreRail extends StatelessWidget {
-  const _ExploreRail();
+  const _ExploreRail({super.key});
 
   static const _destinations = [
     (
@@ -778,6 +807,7 @@ class _DailyFactState extends State<_DailyFact> {
 
 class _Passport extends StatelessWidget {
   const _Passport({
+    super.key,
     required this.planets,
     required this.visited,
     required this.onOpen,
