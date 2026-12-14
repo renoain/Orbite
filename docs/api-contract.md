@@ -84,21 +84,96 @@
 }
 ```
 
-## 4. `POST /login` (nanti)
+## Autentikasi (Laravel Sanctum)
 
-**Deskripsi**: Autentikasi user.
+Endpoint auth memakai token Bearer. Kirim header
+`Authorization: Bearer <token>` untuk endpoint yang dilindungi.
+
+### 4. `POST /register`
+
+**Deskripsi**: Membuat akun baru dan langsung memberi token.
 
 **Request**:
 
 ```json
-{ "email": "user@example.com", "password": "secret" }
+{
+  "name": "Budi",
+  "email": "budi@example.com",
+  "password": "password123",
+  "password_confirmation": "password123",
+  "device_name": "orbite-flutter"
+}
 ```
+
+**Response (201)**:
+
+```json
+{
+  "data": {
+    "id": 1,
+    "name": "Budi",
+    "email": "budi@example.com",
+    "created_at": "2026-12-15T10:00:00+07:00"
+  },
+  "token": "1|sanctum-token-here",
+  "token_type": "Bearer"
+}
+```
+
+**Error**:
+- `422` validasi gagal (email duplikat, password kurang dari 8 karakter,
+  konfirmasi password tidak sama).
+- `429` terlalu banyak percobaan (10 per menit per IP).
+
+### 5. `POST /login`
+
+**Deskripsi**: Autentikasi user dan membuat token baru.
+
+**Request**:
+
+```json
+{
+  "email": "budi@example.com",
+  "password": "password123",
+  "device_name": "orbite-flutter"
+}
+```
+
+**Response (200)**: bentuknya sama dengan `POST /register`.
+
+**Error**:
+- `401` email atau password salah.
+- `422` validasi gagal.
+- `429` terlalu banyak percobaan (5 per menit per email + IP).
+
+### 6. `POST /logout`
+
+**Deskripsi**: Menghapus token yang sedang dipakai. Butuh Bearer token.
 
 **Response (200)**:
 
 ```json
-{ "token": "sanctum-token-here" }
+{ "message": "Berhasil keluar." }
 ```
+
+### 7. `GET /me`
+
+**Deskripsi**: Mengambil profil user pemilik token. Butuh Bearer token.
+
+**Response (200)**:
+
+```json
+{
+  "data": {
+    "id": 1,
+    "name": "Budi",
+    "email": "budi@example.com",
+    "created_at": "2026-12-15T10:00:00+07:00"
+  }
+}
+```
+
+**Error**: `401` bila token tidak ada atau sudah tidak valid.
 
 ## Catatan
 - Semua endpoint menggunakan format UUID untuk ID planet

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:orbite/app/di.dart';
 import 'package:orbite/app_localizations.dart';
 
 class _SettingsTile extends StatelessWidget {
@@ -129,7 +129,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _SettingsTile(
               icon: Icons.logout,
               title: locale.logout,
-              onTap: () => _handleLogout(context),
+              onTap: _handleLogout,
               isDestructive: true,
             ),
           ]),
@@ -227,10 +227,8 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  void _handleLogout(BuildContext context) async {
-    if (!mounted) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('auth_token');
+  Future<void> _handleLogout() async {
+    await AppDependencies.logout();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
   }

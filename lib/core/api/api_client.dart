@@ -2,9 +2,12 @@ import 'package:dio/dio.dart';
 
 import 'package:orbite/core/api/api_config.dart';
 import 'package:orbite/core/error/app_failure.dart';
+import 'package:orbite/core/storage/token_storage.dart';
 
 class ApiClient {
-  ApiClient({Dio? dio, this.tokenProvider}) : _dio = dio ?? Dio() {
+  ApiClient({Dio? dio, TokenStorage? storage})
+      : _dio = dio ?? Dio(),
+        _tokenStorage = storage {
     _dio.options
       ..baseUrl = ApiConfig.baseUrl
       ..connectTimeout = ApiConfig.connectTimeout
@@ -12,8 +15,8 @@ class ApiClient {
       ..headers = {'Accept': 'application/json'};
     _dio.interceptors.add(
       InterceptorsWrapper(
-        onRequest: (options, handler) {
-          final token = tokenProvider?.call();
+        onRequest: (options, handler) async {
+          final token = await _tokenStorage?.read();
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
@@ -24,7 +27,7 @@ class ApiClient {
   }
 
   final Dio _dio;
-  final String? Function()? tokenProvider;
+  final TokenStorage? _tokenStorage;
 
   Future<Map<String, dynamic>> get(
     String path, {
@@ -33,6 +36,19 @@ class ApiClient {
     try {
       final response = await _dio.get<dynamic>(path, queryParameters: query);
       return _asJsonMap(response.data);
+    } on DioException catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> post(
+    String path, {
+    Object? data,
+  }) async {
+    try {
+      final response = await _dio.post<dynamic>(path, data: data);
+      final body = response.data;
+      return body is Map<String, dynamic> ? body : const {};
     } on DioException catch (error) {
       throw _mapError(error);
     }
@@ -90,6 +106,14 @@ class ApiClient {
     if (data is Map<String, dynamic>) {
       final message = data['message'] ?? data['error'];
       if (message is String && message.isNotEmpty) return message;
+      final errors = data['errors'];
+      if (errors is Map<String, dynamic>) {
+        for (final value in errors.values) {
+          if (value is List && value.isNotEmpty && value.first is String) {
+            return value.first as String;
+          }
+        }
+      }
     }
     return 'Server mengembalikan status '
         '${response?.statusCode ?? 'tidak diketahui'}.';
@@ -103,6 +127,8 @@ class ApiClient {
         return FailureKind.unauthorized;
       case 404:
         return FailureKind.notFound;
+      case 422:
+        return FailureKind.badRequest;
       default:
         return FailureKind.server;
     }

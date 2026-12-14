@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:orbite/app/di.dart';
+import 'package:orbite/core/error/app_failure.dart';
 import 'package:orbite/core/theme/app_theme.dart';
+import 'package:orbite/features/auth/domain/repositories/auth_repository.dart';
 
 class RegisterPage extends StatefulWidget {
-  const RegisterPage({super.key});
+  const RegisterPage({super.key, this.repository});
+
+  final AuthRepository? repository;
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
@@ -17,6 +22,10 @@ class _RegisterPageState extends State<RegisterPage> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _isLoading = false;
+  String? _errorMessage;
+
+  AuthRepository get _repository =>
+      widget.repository ?? AppDependencies.authRepository;
 
   @override
   void dispose() {
@@ -30,14 +39,31 @@ class _RegisterPageState extends State<RegisterPage> {
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    setState(() => _isLoading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Akun berhasil dibuat. Silakan masuk.')),
-    );
-    Navigator.pushReplacementNamed(context, '/login');
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      await _repository.register(
+        name: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        passwordConfirmation: _confirmController.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Akun berhasil dibuat.')),
+      );
+      Navigator.pushReplacementNamed(context, '/home');
+    } on AppFailure catch (failure) {
+      if (!mounted) return;
+      setState(() => _errorMessage = failure.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _errorMessage = 'Terjadi kesalahan. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   void _goToLogin() {
@@ -190,8 +216,8 @@ class _RegisterPageState extends State<RegisterPage> {
                                 if (value == null || value.isEmpty) {
                                   return 'Password wajib diisi';
                                 }
-                                if (value.length < 6) {
-                                  return 'Minimal 6 karakter';
+                                if (value.length < 8) {
+                                  return 'Minimal 8 karakter';
                                 }
                                 return null;
                               },
@@ -233,6 +259,15 @@ class _RegisterPageState extends State<RegisterPage> {
                                 return null;
                               },
                             ),
+                            if (_errorMessage != null) ...[
+                              const SizedBox(height: 16),
+                              Text(
+                                _errorMessage!,
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 24),
                             SizedBox(
                               height: 48,

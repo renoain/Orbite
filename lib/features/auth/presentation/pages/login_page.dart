@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:orbite/app/di.dart';
+import 'package:orbite/core/error/app_failure.dart';
 import 'package:orbite/core/theme/app_theme.dart';
+import 'package:orbite/features/auth/domain/repositories/auth_repository.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.repository});
+
+  final AuthRepository? repository;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -14,6 +19,10 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  String? _errorMessage;
+
+  AuthRepository get _repository =>
+      widget.repository ?? AppDependencies.authRepository;
 
   @override
   void dispose() {
@@ -25,11 +34,26 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    setState(() => _isLoading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-    Navigator.pushReplacementNamed(context, '/home');
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      await _repository.login(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, '/home');
+    } on AppFailure catch (failure) {
+      if (!mounted) return;
+      setState(() => _errorMessage = failure.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _errorMessage = 'Terjadi kesalahan. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   void _goToRegister() {
@@ -171,6 +195,15 @@ class _LoginPageState extends State<LoginPage> {
                                 return null;
                               },
                             ),
+                            if (_errorMessage != null) ...[
+                              const SizedBox(height: 16),
+                              Text(
+                                _errorMessage!,
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 24),
                             SizedBox(
                               height: 48,
