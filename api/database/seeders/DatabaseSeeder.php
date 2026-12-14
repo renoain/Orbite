@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             PlanetSeeder::class,
             InteriorLayerSeeder::class,
+            QuizQuestionSeeder::class,
         ]);
     }
 }

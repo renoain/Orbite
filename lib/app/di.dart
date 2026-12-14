@@ -7,6 +7,9 @@ import 'package:orbite/features/auth/domain/usecases/get_current_user.dart';
 import 'package:orbite/features/auth/domain/usecases/login.dart';
 import 'package:orbite/features/auth/domain/usecases/logout.dart';
 import 'package:orbite/features/auth/domain/usecases/register.dart';
+import 'package:orbite/features/progress/data/datasources/progress_remote_data_source.dart';
+import 'package:orbite/features/progress/data/repositories/progress_repository_impl.dart';
+import 'package:orbite/features/progress/domain/repositories/progress_repository.dart';
 import 'package:orbite/features/solar_system/data/datasources/planet_remote_data_source.dart';
 import 'package:orbite/features/solar_system/data/repositories/planet_repository_impl.dart';
 import 'package:orbite/features/solar_system/domain/repositories/planet_repository.dart';
@@ -30,6 +33,12 @@ class AppDependencies {
   static final Register register = Register(authRepository);
   static final Logout logout = Logout(authRepository);
   static final GetCurrentUser getCurrentUser = GetCurrentUser(authRepository);
+
+  static final ProgressRepository progressRepository =
+      ProgressRepositoryImpl(
+    ProgressRemoteDataSource(apiClient),
+    tokenStorage,
+  );
 
   static final PlanetRepository planetRepository =
       PlanetRepositoryImpl(PlanetRemoteDataSource(apiClient));

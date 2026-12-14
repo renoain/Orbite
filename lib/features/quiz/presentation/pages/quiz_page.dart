@@ -1,12 +1,20 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
+import 'package:orbite/app/di.dart';
+import 'package:orbite/core/error/app_failure.dart';
+import 'package:orbite/features/progress/domain/entities/quiz_question.dart';
+import 'package:orbite/features/progress/domain/entities/scope_progress.dart';
+import 'package:orbite/features/progress/domain/repositories/progress_repository.dart';
 
 class QuizPage extends StatefulWidget {
   final String planetName;
+  final ProgressRepository? repository;
 
-  const QuizPage({super.key, required this.planetName});
+  const QuizPage({
+    super.key,
+    required this.planetName,
+    this.repository,
+  });
 
   @override
   State<QuizPage> createState() => _QuizPageState();
@@ -53,14 +61,22 @@ class _QuizPageState extends State<QuizPage> {
     return names[_planetId] ?? widget.planetName;
   }
 
+  ProgressRepository get _repository =>
+      widget.repository ?? AppDependencies.progressRepository;
+
   bool _loading = true;
+  bool _submitting = false;
   String? _error;
-  List<Map<String, dynamic>> _questions = [];
+  List<QuizQuestion> _questions = [];
   int _index = 0;
   int _score = 0;
   int? _selected;
+  int? _correctIndex;
   bool _answered = false;
+  bool _lastCorrect = false;
+  String _explanation = '';
   bool _finished = false;
+  ScopeProgress? _progress;
 
   @override
   void initState() {
@@ -74,31 +90,62 @@ class _QuizPageState extends State<QuizPage> {
       _error = null;
     });
     try {
-      final jsonStr = await rootBundle.loadString('assets/mock/quiz.json');
-      final data = json.decode(jsonStr) as Map<String, dynamic>;
-      final list = (data[_planetId] as List<dynamic>?) ?? [];
+      final pack = await _repository.getPlanetQuiz(_planetId);
       if (!mounted) return;
       setState(() {
-        _questions = list.cast<Map<String, dynamic>>();
+        _questions = pack.questions;
+        _progress = pack.progress;
         _loading = false;
       });
-    } catch (e) {
+    } on AppFailure catch (failure) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = failure.message;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Kuis tidak bisa dimuat. Coba lagi.';
         _loading = false;
       });
     }
   }
 
-  void _select(int i) {
-    if (_answered) return;
-    final correct = _questions[_index]['answer'] as int;
-    setState(() {
-      _selected = i;
-      _answered = true;
-      if (i == correct) _score++;
-    });
+  Future<void> _select(int index) async {
+    if (_answered || _submitting) return;
+    final question = _questions[_index];
+    setState(() => _submitting = true);
+
+    try {
+      final result = await _repository.submitAnswer(
+        questionId: question.id,
+        choiceIndex: index,
+      );
+      if (!mounted) return;
+      setState(() {
+        _selected = index;
+        _answered = true;
+        _lastCorrect = result.correct;
+        _correctIndex = result.correctIndex;
+        _explanation = result.explanation;
+        _progress = result.progress ?? _progress;
+        if (result.correct) _score++;
+        _submitting = false;
+      });
+    } on AppFailure catch (failure) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failure.message)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Jawaban belum bisa dikirim. Coba lagi.')),
+      );
+    }
   }
 
   void _next() {
@@ -108,7 +155,10 @@ class _QuizPageState extends State<QuizPage> {
       setState(() {
         _index++;
         _selected = null;
+        _correctIndex = null;
         _answered = false;
+        _lastCorrect = false;
+        _explanation = '';
       });
     }
   }
@@ -118,7 +168,10 @@ class _QuizPageState extends State<QuizPage> {
       _index = 0;
       _score = 0;
       _selected = null;
+      _correctIndex = null;
       _answered = false;
+      _lastCorrect = false;
+      _explanation = '';
       _finished = false;
     });
   }
@@ -133,18 +186,25 @@ class _QuizPageState extends State<QuizPage> {
           ? const Center(child: CircularProgressIndicator())
           : _error != null
           ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.error_outline, color: Colors.white54),
-                  const SizedBox(height: 8),
-                  Text(_error!, style: const TextStyle(color: Colors.white70)),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: _load,
-                    child: const Text('Coba Lagi'),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off, color: Colors.white54),
+                    const SizedBox(height: 8),
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: _load,
+                      child: const Text('Coba Lagi'),
+                    ),
+                  ],
+                ),
               ),
             )
           : _questions.isEmpty
@@ -165,7 +225,12 @@ class _QuizPageState extends State<QuizPage> {
               index: _index,
               total: _questions.length,
               selected: _selected,
+              correctIndex: _correctIndex,
               answered: _answered,
+              correct: _lastCorrect,
+              explanation: _explanation,
+              submitting: _submitting,
+              progress: _progress,
               onSelect: _select,
               onNext: _next,
             ),
@@ -174,11 +239,16 @@ class _QuizPageState extends State<QuizPage> {
 }
 
 class _QuestionView extends StatelessWidget {
-  final Map<String, dynamic> question;
+  final QuizQuestion question;
   final int index;
   final int total;
   final int? selected;
+  final int? correctIndex;
   final bool answered;
+  final bool correct;
+  final String explanation;
+  final bool submitting;
+  final ScopeProgress? progress;
   final void Function(int) onSelect;
   final VoidCallback onNext;
 
@@ -187,74 +257,107 @@ class _QuestionView extends StatelessWidget {
     required this.index,
     required this.total,
     required this.selected,
+    required this.correctIndex,
     required this.answered,
+    required this.correct,
+    required this.explanation,
+    required this.submitting,
+    required this.progress,
     required this.onSelect,
     required this.onNext,
   });
 
   @override
   Widget build(BuildContext context) {
-    final choices = (question['choices'] as List<dynamic>).cast<String>();
-    final correct = question['answer'] as int;
-    return Padding(
+    final accent = Theme.of(context).colorScheme.secondary;
+    return ListView(
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Pertanyaan ${index + 1} dari $total',
-            style: const TextStyle(color: Colors.white54, fontSize: 13),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            question['q'] as String,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Pertanyaan ${index + 1} dari $total',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white54, fontSize: 13),
+              ),
             ),
+            if (progress != null)
+              Text(
+                'Dikuasai ${progress!.correct}/${progress!.total}',
+                style: TextStyle(color: accent, fontSize: 12),
+              ),
+          ],
+        ),
+        if (submitting) ...[
+          const SizedBox(height: 8),
+          const LinearProgressIndicator(minHeight: 2),
+        ],
+        const SizedBox(height: 12),
+        Text(
+          question.question,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
           ),
-          const SizedBox(height: 20),
-          ...List.generate(choices.length, (i) {
-            Color bg = Colors.grey[800]!;
-            Color border = Colors.white54;
-            if (answered) {
-              if (i == correct) {
-                bg = Colors.green.withValues(alpha: 0.25);
-                border = Colors.green;
-              } else if (i == selected) {
-                bg = Colors.red.withValues(alpha: 0.25);
-                border = Colors.red;
-              }
+        ),
+        const SizedBox(height: 20),
+        ...List.generate(question.options.length, (i) {
+          Color bg = Colors.grey[800]!;
+          Color border = Colors.white54;
+          if (answered) {
+            if (i == correctIndex) {
+              bg = Colors.green.withValues(alpha: 0.25);
+              border = Colors.green;
+            } else if (i == selected) {
+              bg = Colors.red.withValues(alpha: 0.25);
+              border = Colors.red;
             }
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: InkWell(
-                onTap: () => onSelect(i),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: border),
-                  ),
-                  child: Text(
-                    choices[i],
-                    style: const TextStyle(color: Colors.white, fontSize: 15),
-                  ),
+          }
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: InkWell(
+              onTap: answered || submitting ? null : () => onSelect(i),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: border),
+                ),
+                child: Text(
+                  question.options[i],
+                  style: const TextStyle(color: Colors.white, fontSize: 15),
                 ),
               ),
-            );
-          }),
-          const Spacer(),
-          if (answered)
-            ElevatedButton(
-              onPressed: onNext,
-              child: Text(index + 1 >= total ? 'Lihat Skor' : 'Lanjut'),
             ),
+          );
+        }),
+        if (answered) ...[
+          const SizedBox(height: 8),
+          Text(
+            correct ? 'Benar!' : 'Belum tepat',
+            style: TextStyle(
+              color: correct ? Colors.greenAccent : Colors.redAccent,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (explanation.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              explanation,
+              style: const TextStyle(color: Colors.white70, height: 1.45),
+            ),
+          ],
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: onNext,
+            child: Text(index + 1 >= total ? 'Lihat Skor' : 'Lanjut'),
+          ),
         ],
-      ),
+      ],
     );
   }
 }

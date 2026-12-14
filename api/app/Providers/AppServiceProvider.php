@@ -37,5 +37,13 @@ class AppServiceProvider extends ServiceProvider
                     'message' => 'Terlalu banyak percobaan. Coba lagi sebentar lagi.',
                 ], 429)),
         ]);
+
+        RateLimiter::for('quiz-answers', fn (Request $request) => [
+            Limit::perMinute(60)
+                ->by($request->user('sanctum')?->id ?? $request->ip())
+                ->response(fn () => response()->json([
+                    'message' => 'Terlalu banyak jawaban. Coba lagi sebentar lagi.',
+                ], 429)),
+        ]);
     }
 }

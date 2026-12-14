@@ -3,9 +3,10 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:orbite/core/services/planet_passport.dart';
+import 'package:orbite/app/di.dart';
 import 'package:orbite/core/theme/app_theme.dart';
 import 'package:orbite/features/planet_focus/presentation/widgets/planet_cross_section.dart';
+import 'package:orbite/features/progress/domain/repositories/progress_repository.dart';
 
 typedef PlanetLayerDataLoader = Future<Map<String, dynamic>> Function();
 
@@ -13,12 +14,14 @@ class PlanetFocusPage extends StatefulWidget {
   final String planetName;
   final String? planetId;
   final PlanetLayerDataLoader? loadLayerData;
+  final ProgressRepository? progressRepository;
 
   const PlanetFocusPage({
     super.key,
     required this.planetName,
     this.planetId,
     this.loadLayerData,
+    this.progressRepository,
   });
 
   @override
@@ -79,14 +82,17 @@ class _PlanetFocusPageState extends State<PlanetFocusPage> {
     unawaited(_loadExplored());
   }
 
+  ProgressRepository get _progress =>
+      widget.progressRepository ?? AppDependencies.progressRepository;
+
   Future<void> _loadExplored() async {
-    final explored = await PlanetPassport.isExplored(_planetName);
+    final visited = await _progress.visitedPlanets();
     if (!mounted) return;
-    setState(() => _explored = explored);
+    setState(() => _explored = visited.contains(_planetName));
   }
 
   Future<void> _markExplored() async {
-    await PlanetPassport.markExplored(_planetName);
+    await _progress.markExplored(_planetName);
     if (!mounted) return;
     setState(() => _explored = true);
     ScaffoldMessenger.of(context).showSnackBar(

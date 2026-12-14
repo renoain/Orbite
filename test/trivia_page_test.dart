@@ -1,81 +1,125 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:orbite/features/progress/domain/entities/quiz_answer_result.dart';
+import 'package:orbite/features/progress/domain/entities/quiz_pack.dart';
+import 'package:orbite/features/progress/domain/entities/quiz_question.dart';
+import 'package:orbite/features/progress/domain/entities/scope_progress.dart';
+import 'package:orbite/features/progress/domain/repositories/progress_repository.dart';
 import 'package:orbite/features/trivia/presentation/pages/trivia_page.dart';
 
-Future<void> _tapText(WidgetTester tester, String text) async {
-  final finder = find.text(text);
-  await tester.ensureVisible(finder);
-  await tester.pump();
-  await tester.tap(finder);
-  await tester.pump();
-}
+class _FakeProgressRepository implements ProgressRepository {
+  _FakeProgressRepository({
+    required this.questions,
+    required this.correctIndices,
+  });
 
-final _questions = [
-  Question(
-    id: 'q1',
-    question: 'Ibu kota Indonesia adalah?',
-    options: ['Bandung', 'Jakarta', 'Surabaya'],
-    correctIndex: 1,
-    explanation: 'Jakarta adalah ibu kota Indonesia.',
-  ),
-  Question(
-    id: 'q2',
-    question: 'Planet yang dikenal sebagai planet merah?',
-    options: ['Mars', 'Venus', 'Bumi'],
-    correctIndex: 0,
-    explanation: 'Mars tampak merah karena oksida besi.',
-  ),
-];
+  final List<QuizQuestion> questions;
+  final Map<int, int> correctIndices;
+  final Set<int> _correct = <int>{};
+
+  ScopeProgress get _progress => ScopeProgress(
+        total: questions.length,
+        correct: _correct.length,
+        completed:
+            questions.isNotEmpty && _correct.length == questions.length,
+        completedQuestionIds: Set<int>.of(_correct),
+      );
+
+  @override
+  Future<QuizPack> getTrivia() async => QuizPack(
+        questions: questions,
+        progress: _progress,
+      );
+
+  @override
+  Future<QuizPack> getPlanetQuiz(String planetId) async => QuizPack(
+        questions: questions,
+        planetId: planetId,
+        progress: _progress,
+      );
+
+  @override
+  Future<QuizAnswerResult> submitAnswer({
+    required int questionId,
+    required int choiceIndex,
+    int? totalQuestions,
+  }) async {
+    final correctIndex = correctIndices[questionId] ?? 0;
+    final correct = choiceIndex == correctIndex;
+    if (correct) _correct.add(questionId);
+
+    return QuizAnswerResult(
+      questionId: questionId,
+      correct: correct,
+      correctIndex: correctIndex,
+      explanation: 'Penjelasan untuk $questionId.',
+      scope: 'trivia',
+      progress: _progress,
+    );
+  }
+
+  @override
+  Future<Set<String>> visitedPlanets() async => <String>{};
+
+  @override
+  Future<void> markExplored(String planetName) async {}
+}
 
 void main() {
   testWidgets('TriviaPage marks correct answers and restarts', (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    final questions = [
+      const QuizQuestion(
+        id: 1,
+        question: 'Planet terbesar di tata surya adalah?',
+        options: ['Mars', 'Jupiter', 'Saturnus', 'Neptunus'],
+      ),
+      const QuizQuestion(
+        id: 2,
+        question: 'Planet merah dikenal sebagai?',
+        options: ['Mars', 'Venus', 'Bumi'],
+      ),
+    ];
+    final repository = _FakeProgressRepository(
+      questions: questions,
+      correctIndices: {1: 1, 2: 0},
+    );
+
     await tester.pumpWidget(
-      MaterialApp(home: TriviaPage(questions: _questions)),
+      MaterialApp(home: TriviaPage(repository: repository)),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('Pertanyaan 1 dari 2'), findsOneWidget);
-    expect(
-      find.text('Progres trivia: 0/2 pertanyaan sudah dijawab benar'),
-      findsOneWidget,
-    );
+    expect(find.text('Dikuasai 0/2'), findsOneWidget);
 
-    await _tapText(tester, 'Jakarta');
+    await tester.tap(find.text('Jupiter'));
+    await tester.pumpAndSettle();
     expect(find.text('Benar!'), findsOneWidget);
-    expect(
-      find.text('Progres trivia: 1/2 pertanyaan sudah dijawab benar'),
-      findsOneWidget,
-    );
+    expect(find.text('Dikuasai 1/2'), findsOneWidget);
 
-    await _tapText(tester, 'Lanjut');
-    await _tapText(tester, 'Mars');
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pertanyaan 2 dari 2'), findsOneWidget);
+
+    await tester.tap(find.text('Mars'));
+    await tester.pumpAndSettle();
     expect(find.text('Benar!'), findsOneWidget);
+    expect(find.text('Dikuasai 2/2'), findsOneWidget);
 
-    await _tapText(tester, 'Lihat Skor');
+    await tester.tap(find.text('Lihat Skor'));
+    await tester.pumpAndSettle();
     expect(find.text('Trivia selesai'), findsOneWidget);
-    expect(find.text('2 / 2'), findsOneWidget);
     expect(find.text('100% benar'), findsOneWidget);
 
-    final prefs = await SharedPreferences.getInstance();
-    expect(
-      prefs.getStringList('trivia_correct_question_ids'),
-      containsAll(<String>['q1', 'q2']),
-    );
-
-    await _tapText(tester, 'Main Lagi');
+    await tester.tap(find.text('Main Lagi'));
+    await tester.pumpAndSettle();
     expect(find.text('Pertanyaan 1 dari 2'), findsOneWidget);
-    expect(
-      find.text('Progres trivia: 2/2 pertanyaan sudah dijawab benar'),
-      findsOneWidget,
-    );
     expect(tester.takeException(), isNull);
   });
 }

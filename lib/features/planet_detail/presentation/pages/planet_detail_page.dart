@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:orbite/app/di.dart';
 import 'package:orbite/core/constants/nasa_images.dart';
-import 'package:orbite/core/services/planet_passport.dart';
 import 'package:orbite/core/widgets/nasa_image.dart';
+import 'package:orbite/features/progress/domain/repositories/progress_repository.dart';
 import 'package:orbite/features/solar_system/domain/entities/planet_detail.dart';
 import 'package:orbite/features/solar_system/domain/entities/planet_summary.dart';
 
@@ -14,12 +14,14 @@ class PlanetDetailPage extends StatefulWidget {
   final String planetName;
   final Future<List<PlanetSummary>> Function()? loadPlanets;
   final Future<PlanetDetail> Function(String id)? loadPlanet;
+  final ProgressRepository? progressRepository;
 
   const PlanetDetailPage({
     super.key,
     required this.planetName,
     this.loadPlanets,
     this.loadPlanet,
+    this.progressRepository,
   });
 
   @override
@@ -61,19 +63,22 @@ class _PlanetDetailPageState extends State<PlanetDetailPage> {
     await prefs.setString('last_viewed_planet', widget.planetName);
   }
 
+  ProgressRepository get _progress =>
+      widget.progressRepository ?? AppDependencies.progressRepository;
+
   Future<void> _refreshExplored(String displayName) async {
-    final explored = await PlanetPassport.isExplored(displayName);
+    final visited = await _progress.visitedPlanets();
     if (!mounted) return;
     setState(() {
       _exploredName = displayName;
-      _isExplored = explored;
+      _isExplored = visited.contains(displayName);
     });
   }
 
   Future<void> _markExplored() async {
     final name = _exploredName;
     if (name == null) return;
-    await PlanetPassport.markExplored(name);
+    await _progress.markExplored(name);
     if (!mounted) return;
     setState(() => _isExplored = true);
     ScaffoldMessenger.of(context).showSnackBar(

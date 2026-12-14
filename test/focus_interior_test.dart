@@ -5,9 +5,37 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:orbite/core/services/planet_passport.dart';
 import 'package:orbite/features/interior/presentation/pages/interior_page.dart';
 import 'package:orbite/features/planet_focus/presentation/pages/planet_focus_page.dart';
 import 'package:orbite/features/planet_focus/presentation/widgets/planet_cross_section.dart';
+import 'package:orbite/features/progress/domain/entities/quiz_answer_result.dart';
+import 'package:orbite/features/progress/domain/entities/quiz_pack.dart';
+import 'package:orbite/features/progress/domain/repositories/progress_repository.dart';
+
+class _FakeProgressRepository implements ProgressRepository {
+  @override
+  Future<Set<String>> visitedPlanets() => PlanetPassport.visitedPlanets();
+
+  @override
+  Future<void> markExplored(String planetName) =>
+      PlanetPassport.markExplored(planetName);
+
+  @override
+  Future<QuizPack> getPlanetQuiz(String planetId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<QuizPack> getTrivia() => throw UnimplementedError();
+
+  @override
+  Future<QuizAnswerResult> submitAnswer({
+    required int questionId,
+    required int choiceIndex,
+    int? totalQuestions,
+  }) =>
+      throw UnimplementedError();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +54,7 @@ void main() {
         home: PlanetFocusPage(
           planetName: 'Bumi',
           loadLayerData: () async => layerData,
+          progressRepository: _FakeProgressRepository(),
         ),
       ),
     );

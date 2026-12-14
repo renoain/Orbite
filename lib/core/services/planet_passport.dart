@@ -22,4 +22,9 @@ class PlanetPassport {
     visited.add(planetName);
     await prefs.setStringList(_visitedKey, visited);
   }
+
+  static Future<void> saveAll(Set<String> planetNames) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_visitedKey, planetNames.toList());
+  }
 }
