@@ -5,6 +5,8 @@ import 'package:orbite/features/progress/domain/entities/quiz_answer_result.dart
 import 'package:orbite/features/progress/domain/entities/quiz_pack.dart';
 import 'package:orbite/features/progress/domain/entities/quiz_question.dart';
 import 'package:orbite/features/progress/domain/entities/scope_progress.dart';
+import 'package:orbite/features/progress/domain/entities/zodiac.dart';
+import 'package:orbite/features/progress/domain/entities/daily_fact.dart';
 import 'package:orbite/features/progress/domain/repositories/progress_repository.dart';
 import 'package:orbite/features/trivia/presentation/pages/trivia_page.dart';
 
@@ -38,6 +40,12 @@ class _FakeProgressRepository implements ProgressRepository {
         planetId: planetId,
         progress: _progress,
       );
+
+  @override
+  Future<Zodiac> getZodiac({String? planetId}) => throw UnimplementedError();
+
+  @override
+  Future<DailyFact> getDailyFact({String? planetId}) => throw UnimplementedError();
 
   @override
   Future<QuizAnswerResult> submitAnswer({

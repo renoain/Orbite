@@ -142,7 +142,6 @@ class _LearnPageState extends State<LearnPage> {
       return const SafeArea(child: _EmptyState());
     }
 
-    final theme = Theme.of(context);
     final featured = _featuredPlanet!;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
@@ -247,6 +246,12 @@ class _QuickMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = [
+      (
+        label: 'Pelajari Planet',
+        note: 'Mengenali planet di tata surya',
+        icon: Icons.remove,
+        onTap: () => onOpenRoute('/planets'),
+      ),
       (
         label: 'Daftar Planet',
         note: 'Semua planet',
@@ -355,7 +360,6 @@ class _QuickMenuCardState extends State<_QuickMenuCard> with SingleTickerProvide
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent = theme.colorScheme.secondary;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Semantics(

@@ -11,6 +11,8 @@ import 'package:orbite/features/planet_focus/presentation/pages/planet_focus_pag
 import 'package:orbite/features/planet_focus/presentation/widgets/planet_cross_section.dart';
 import 'package:orbite/features/progress/domain/entities/quiz_answer_result.dart';
 import 'package:orbite/features/progress/domain/entities/quiz_pack.dart';
+import 'package:orbite/features/progress/domain/entities/zodiac.dart';
+import 'package:orbite/features/progress/domain/entities/daily_fact.dart';
 import 'package:orbite/features/progress/domain/repositories/progress_repository.dart';
 
 class _FakeProgressRepository implements ProgressRepository {
@@ -27,6 +29,12 @@ class _FakeProgressRepository implements ProgressRepository {
 
   @override
   Future<QuizPack> getTrivia() => throw UnimplementedError();
+
+  @override
+  Future<Zodiac> getZodiac({String? planetId}) => throw UnimplementedError();
+
+  @override
+  Future<DailyFact> getDailyFact({String? planetId}) => throw UnimplementedError();
 
   @override
   Future<QuizAnswerResult> submitAnswer({

@@ -1,7 +1,9 @@
 import 'package:orbite/core/api/api_client.dart';
 import 'package:orbite/core/error/app_failure.dart';
+import 'package:orbite/features/progress/data/models/daily_fact_model.dart';
 import 'package:orbite/features/progress/data/models/quiz_answer_result_model.dart';
 import 'package:orbite/features/progress/data/models/quiz_pack_model.dart';
+import 'package:orbite/features/progress/data/models/zodiac_model.dart';
 
 class ProgressRemoteDataSource {
   const ProgressRemoteDataSource(this._client);
@@ -30,6 +32,22 @@ class ProgressRemoteDataSource {
       },
     );
     return QuizAnswerResultModel.fromJson(_dataMap(response));
+  }
+
+  Future<ZodiacModel> getZodiac({String? planetId}) async {
+    final response = await _client.get(
+      '/quizzes/zodiac',
+      query: {'planet_id': planetId},
+    );
+    return ZodiacModel.fromJson(_dataMap(response));
+  }
+
+  Future<DailyFactModel> getDailyFact({String? planetId}) async {
+    final response = await _client.get(
+      '/quizzes/daily-fact',
+      query: {'planet_id': planetId},
+    );
+    return DailyFactModel.fromJson(_dataMap(response));
   }
 
   Future<Set<String>> passport() async {
