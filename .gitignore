@@ -57,3 +57,6 @@ app.*.map.json
 /original_cosmic.dart
 /original_cosmic2.dart
 /log.md
+/analyze_output*.txt
+/app_analyze.txt
+/test_path.dart
