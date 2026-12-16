@@ -1,6 +1,6 @@
 # Orbite
 
-Aplikasi belajar tata surya interaktif 3D. Orbite menggabungkan penjelajahan planet, irisan interior, simulasi musim, gerhana, fase Bulan, informasi rasi bintang, dan kuis yang jawabannya diperiksa server.
+Aplikasi belajar tata surya interaktif 3D. Orbite menggabungkan penjelajahan planet, irisan interior planet, simulasi musim, gerhana, dan fase Bulan, informasi rasi bintang, serta kuis yang jawabannya diperiksa server. Antarmuka tersedia dalam bahasa Indonesia dan Inggris.
 
 Proyek ini adalah prototipe untuk tugas kuliah S1 Sistem Informasi, Universitas Negeri Surabaya.
 
@@ -8,12 +8,12 @@ Proyek ini adalah prototipe untuk tugas kuliah S1 Sistem Informasi, Universitas 
 
 | Kelompok | Fitur |
 |---|---|
-| Jelajah | Tata surya 3D (putar, zoom, jeda), daftar dan pencarian planet, detail dan perbandingan planet, paspor planet yang sudah dikunjungi |
-| Interior | Lapisan interior planet beserta kedalaman, suhu, dan komposisi; irisan interior per planet di halaman fokus |
+| Jelajah | Tata surya 3D (putar, zoom, jeda), daftar dan pencarian planet, detail dan perbandingan planet |
+| Interior | Lapisan interior planet beserta kedalaman, suhu, dan komposisi |
 | Simulasi | Musim (kemiringan sumbu Bumi 23,44°), gerhana (umbra dan penumbra), fase Bulan |
-| Belajar | Kuis per planet dan trivia dengan penilaian di server, delapan rasi bintang, fakta harian |
+| Belajar | Kuis per planet dan trivia dengan penilaian di server, delapan rasi bintang |
 | Akun | Daftar, masuk, dan keluar (Laravel Sanctum), penanda planet yang sudah dikunjungi |
-| Lainnya | Onboarding, tutorial beranda, dukungan sebagian label bahasa Indonesia dan Inggris |
+| Lainnya | Onboarding, tutorial beranda, pengaturan bahasa |
 
 ## Teknologi
 
@@ -21,22 +21,20 @@ Proyek ini adalah prototipe untuk tugas kuliah S1 Sistem Informasi, Universitas 
 |---|---|
 | Aplikasi | Flutter (Dart `^3.13.5`) |
 | Visual 3D | `three_dart`, `flutter_gl`, `three_dart_jsm` |
-| HTTP dan penyimpanan | `dio`, `flutter_secure_storage`, `shared_preferences` |
-| UI | `google_fonts`, `intl`, `flutter_localizations`, `equatable`, `circle_bottom_navigation`, `showcaseview` |
-| Backend | Laravel 13 (`^13.17`), Laravel Sanctum (`^4.5`), PHP `^8.3` |
-| Database | SQLite (default pengembangan), MySQL/MariaDB |
+| HTTP dan penyimpanan token | `dio`, `flutter_secure_storage`, `shared_preferences` |
+| Backend | Laravel 13 (PHP `^8.3`), Laravel Sanctum |
+| Database | MySQL / MariaDB (SQLite untuk pengembangan cepat) |
 
 ## Arsitektur
 
 ```text
-Aplikasi Flutter  --HTTP/JSON-->  REST API Laravel  --ORM-->  SQLite/MySQL
+Aplikasi Flutter  --HTTP/JSON-->  REST API Laravel  --ORM-->  MySQL
         |
         +-- aset lokal: gambar, tekstur 3D, dan sebagian konten
 ```
 
 - Kode Flutter diatur per fitur di `lib/features/`, dengan lapisan `presentation`, `domain`, dan `data`.
-- Komponen kanvas 3D yang dipakai bersama ada di `lib/core/widgets/three_scene_canvas.dart`.
-- Klien API dan penyimpanan token ada di `lib/core/api/` dan `lib/core/storage/`.
+- Komponen kanvas 3D yang dipakai bersama ada di `lib/core/widgets/`.
 - Backend ada di folder `api/` (monorepo).
 
 Penjelasan lengkap ada di [`docs/architecture.md`](docs/architecture.md).
@@ -45,10 +43,10 @@ Penjelasan lengkap ada di [`docs/architecture.md`](docs/architecture.md).
 
 ```text
 orbite/
-├── lib/            Kode Flutter (core/, features/, app.dart)
+├── lib/            Kode Flutter (core/, features/)
 ├── test/           Tes Flutter
-├── assets/         Gambar, tekstur, model, dan data lokal
-├── api/            Backend Laravel
+├── assets/         Gambar, tekstur, font, dan data lokal
+├── api/            Backend Laravel (database/ berisi migrasi, seeder, dan orbite_database.sql)
 ├── docs/           Dokumentasi (PRD, arsitektur, kontrak API, ADR)
 └── tools/          Skrip bantu (unduh aset, buat data kuis)
 ```
@@ -57,7 +55,7 @@ orbite/
 
 - Flutter SDK (Dart `^3.13.5`)
 - PHP 8.3 atau lebih baru dan Composer
-- SQLite (default) atau MySQL/MariaDB
+- MySQL atau MariaDB (misalnya lewat Laragon)
 - Chrome, atau emulator/perangkat Android
 
 ## Menjalankan proyek
@@ -67,21 +65,11 @@ orbite/
 ```bash
 cd api
 composer install
-copy .env.example .env
+cp .env.example .env        # Windows: copy .env.example .env
 php artisan key:generate
 ```
 
-`api/.env.example` memakai SQLite. Pastikan `api/database/database.sqlite` ada. Buat file kosong bila belum ada:
-
-```bash
-# Windows
-type nul > database/database.sqlite
-
-# macOS/Linux
-touch database/database.sqlite
-```
-
-Untuk MySQL atau MariaDB, ubah `api/.env`:
+Atur database di `api/.env`. Untuk MySQL:
 
 ```env
 DB_CONNECTION=mysql
@@ -92,11 +80,23 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-Buat database `orbite_db` lebih dulu, lalu jalankan migrasi dan seeder:
+Buat database dan isi datanya dengan **salah satu** cara berikut.
+
+**Cara A, lewat Laravel (disarankan):**
 
 ```bash
+# buat database kosong bernama orbite_db terlebih dahulu
 php artisan migrate --seed
 ```
+
+**Cara B, lewat skrip SQL:** impor `api/database/orbite_database.sql` (struktur tabel dan data awal).
+
+```bash
+# dari folder api/
+mysql -u root -p < database/orbite_database.sql
+```
+
+Skrip ini membuat database `orbite_db`, jadi pastikan `DB_DATABASE` di `.env` sama.
 
 Jalankan server:
 
@@ -125,7 +125,7 @@ Jika Chrome menampilkan galat CORS, periksa `api/config/cors.php`.
 
 ### Data awal
 
-Seeder mengisi tabel `planets`, `interior_layers`, dan `quiz_questions`. `DatabaseSeeder` juga membuat akun contoh `test@example.com` dengan password `password`. Ganti password atau hapus akun itu sebelum aplikasi dipakai di luar komputer sendiri.
+Seeder mengisi tabel `planets`, `interior_layers`, dan `quiz_questions`. Seeder `DatabaseSeeder` juga membuat akun contoh `test@example.com`. Hapus atau ganti passwordnya sebelum aplikasi dipakai di luar komputer sendiri.
 
 ## Endpoint API
 
@@ -136,19 +136,17 @@ Base URL: `http://localhost:8000/api/v1`
 | GET | `/planets` | - | Daftar planet |
 | GET | `/planets/{id}` | - | Detail planet |
 | GET | `/planets/{id}/layers` | - | Lapisan interior |
-| GET | `/planets/{id}/quiz` | - | Soal kuis planet tanpa kunci jawaban |
-| GET | `/quizzes/trivia` | - | Soal trivia tanpa kunci jawaban |
+| GET | `/planets/{id}/quiz` | - | Soal kuis planet (tanpa kunci jawaban) |
+| GET | `/quizzes/trivia` | - | Soal trivia (tanpa kunci jawaban) |
 | POST | `/quizzes/answers` | - | Kirim jawaban, server mengembalikan benar atau salah dan pembahasan |
-| GET | `/quizzes/zodiac` | - | Data zodiak per planet, belum dipakai tampilan |
-| GET | `/quizzes/daily-fact` | - | Fakta harian per planet, tampilan masih memakai data lokal |
 | POST | `/register` | - | Daftar akun |
 | POST | `/login` | - | Masuk, mengembalikan token |
 | POST | `/logout` | Bearer | Keluar |
 | GET | `/me` | Bearer | Data pengguna |
-| GET | `/me/passport` | Bearer | Daftar planet yang dikunjungi |
-| POST | `/me/passport` | Bearer | Tandai planet sebagai dikunjungi |
+| GET, POST | `/me/passport` | Bearer | Daftar dan penanda planet yang dikunjungi |
+| GET | `/quizzes/zodiac`, `/quizzes/daily-fact` | - | Sudah tersedia di API, belum dipakai tampilan |
 
-Pendaftaran dibatasi 10 permintaan per menit per IP, login 5 permintaan per menit per email dan IP, serta jawaban kuis 60 permintaan per menit per pengguna atau IP. Daftar route ada di `api/routes/api.php`, dan sebagian kontrak ada di [`docs/api-contract.md`](docs/api-contract.md).
+Endpoint pendaftaran, login, dan jawaban kuis dibatasi laju permintaannya. Kontrak lengkap ada di [`docs/api-contract.md`](docs/api-contract.md).
 
 ## Pengujian
 
@@ -162,7 +160,7 @@ cd api
 php artisan test
 ```
 
-Tes Flutter mencakup widget dan tata letak layar utama, alur autentikasi, paspor planet, progres trivia, dan render kanvas 3D. Tes Laravel mencakup autentikasi, konten planet, dan kuis.
+Strategi pengujian dijelaskan di [`docs/testing-strategy.md`](docs/testing-strategy.md).
 
 ## Dokumentasi
 
@@ -174,22 +172,15 @@ Tes Flutter mencakup widget dan tata letak layar utama, alur autentikasi, paspor
 | [`docs/database-schema.md`](docs/database-schema.md) | Skema database |
 | [`docs/security.md`](docs/security.md) | Keamanan |
 | [`docs/setup-guide.md`](docs/setup-guide.md) | Panduan setup |
-| [`docs/testing-strategy.md`](docs/testing-strategy.md) | Strategi pengujian |
-| [`docs/content-source.md`](docs/content-source.md) | Sumber konten |
-| [`docs/assets-inventory.md`](docs/assets-inventory.md) | Inventaris aset |
 | [`docs/adr/`](docs/adr) | Catatan keputusan arsitektur |
 
 ## Keterbatasan saat ini
 
 - Belum diuji oleh pengguna lain.
-- Rasi bintang, fakta harian, dan lapisan interior di halaman fokus planet masih dibaca dari `assets/mock/`.
-- Endpoint zodiak dan fakta harian sudah ada di API, tetapi tampilan memakai data lokal.
+- Rasi bintang, fakta harian, dan lapisan interior di halaman fokus planet masih dibaca dari berkas di `assets/mock/`.
 - Model gerhana menyederhanakan orbit Bulan sebagai bidang datar, sehingga inklinasi orbit tidak ditampilkan.
 - Lapisan interior 3D dibuat dari bentuk sederhana dan ketebalan lapisannya tidak sesuai skala.
 - Performa render belum diukur pada perangkat kelas menengah.
-- Pemilih bahasa belum ada di antarmuka. String Indonesia dan Inggris baru mencakup sebagian label di `lib/app_localizations.dart`.
-- Dialog edit profil, ganti email, dan ganti password di halaman pengaturan belum menyimpan perubahan ke server.
-- Beberapa dokumen di `docs/` masih berupa template dan perlu diperbarui.
 
 ## Sumber konten dan lisensi
 
